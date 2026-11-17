@@ -39,6 +39,12 @@
 
 ## 个人全局工作约定
 
-[global-config/AGENTS.md](global-config/AGENTS.md)是个人全局工作偏好的原样备份，涵盖中文表达、任务范围、代码复杂度、验证投入和子代理协作方式。该文件单独存放于`global-config/`，用于参考和复制，不是本仓库的项目级规则。
+[AGENTS.md](global-config/AGENTS.md) 是汇总共用规则和工具专用规则的母本。修改母本后，手动更新下表中受影响的版本，再将对应文件复制覆盖到目标路径。共用规则的修改需要更新三个版本。
 
-如需用作个人全局配置，可放到`~/.codex/AGENTS.md`（Windows对应`%USERPROFILE%\.codex\AGENTS.md`，设置了`CODEX_HOME`时使用该目录）。已有配置时先比较、按需合并，避免直接覆盖自己的习惯。文中的模型、子代理类型与工作流程取决于使用环境，不保证适用于每个人。
+| 仓库中的版本 | 默认目标 | 内容 |
+| --- | --- | --- |
+| [AGENTS.codex.md](global-config/AGENTS.codex.md) | `~/.codex/AGENTS.md` | 共用规则和 Codex 子代理路由 |
+| [CLAUDE.md](global-config/CLAUDE.md) | `~/.claude/CLAUDE.md` | 共用规则和项目 `AGENTS.md` 读写偏好 |
+| [AGENTS.dsh.md](global-config/AGENTS.dsh.md) | `~/.dsh/AGENTS.md` | 共用规则 |
+
+如果设置了 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 或 `DSH_HOME`，请复制到对应的自定义目录，使用目标文件名。Claude Code 的项目规则加载选项由其用户设置管理。
