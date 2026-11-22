@@ -65,11 +65,6 @@ def render(data, output, base):
     css = data.get('content_css', '')
     if 'content_css_file' in data:
         css += (base / data['content_css_file']).read_text(encoding='utf-8')
-    # 统一既有正文中单独指定的中英文字体，保留字号、字重及斜体设置。
-    for old in ('"Microsoft YaHei","PingFang SC",sans-serif',
-                '"Microsoft YaHei",sans-serif', 'Arial,sans-serif',
-                'Arial', 'Georgia,serif', 'Georgia'):
-        css = css.replace(old, 'var(--report-font)')
     css += (ROOT / 'assets/theme.css').read_text(encoding='utf-8')
     css = css.replace('MAP_IMAGE', images['map-background'])
     js = (ROOT / 'assets/player.js').read_text(encoding='utf-8')
