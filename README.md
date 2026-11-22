@@ -57,15 +57,20 @@
 
 ## 个人全局工作约定
 
-[AGENTS.md](global-config/AGENTS.md) 是仅含共用规则的参考稿。各工具分别维护自己的完整规则文件，共用规则调整后，手动更新受影响的专用文件。本机各应用的全局规则通过文件符号链接指向下表中的专用文件，修改专用文件即可更新对应应用。
+[AGENTS.md](global-config/AGENTS.md) 是共用规则的参考稿。各工具分别维护自己的完整规则文件，共用规则调整后，手动更新受影响的专用文件。任务理解与协作、实现复杂度与错误处理、测试范围与验证、交付条件以及子代理路由仅用于 Codex。下表中五个工具的全局规则入口都通过文件符号链接指向各自的仓库文件。
 
 | 仓库中的版本 | 默认目标 | 内容 |
 | --- | --- | --- |
-| [AGENTS.codex.md](global-config/AGENTS.codex.md) | `~/.codex/AGENTS.md` | 共用规则和 Codex 子代理路由 |
+| [AGENTS.codex.md](global-config/AGENTS.codex.md) | `~/.codex/AGENTS.md` | 共用规则、Codex 专用规则和子代理路由 |
 | [CLAUDE.md](global-config/CLAUDE.md) | `~/.claude/CLAUDE.md` | 共用规则和项目 `AGENTS.md` 读写偏好 |
 | [AGENTS.dsh.md](global-config/AGENTS.dsh.md) | `~/.dsh/AGENTS.md` | 共用规则 |
-| [AGENTS.antigravity.md](global-config/AGENTS.antigravity.md) | `~/.gemini/AGENTS.md` | 思维框架、语言与表达、首次回复称呼、提交标识 |
+| [AGENTS.antigravity.md](global-config/AGENTS.antigravity.md) | `~/.gemini/config/AGENTS.md` | 思维框架、语言与表达、首次回复称呼、提交标识 |
+| [MEMORY.workbuddy.md](global-config/MEMORY.workbuddy.md) | `~/.workbuddy/user-<用户ID>-personal/MEMORY.md` | 共用规则和 WorkBuddy 提交标识 |
 
-各工具创建提交时，在提交说明首行使用 `codex-`、`claude-`、`dsh-` 或 `antigravity-` 标识。项目有明确的提交格式要求时，保留该格式并在首行中注明工具名称。
+各工具创建提交时，在提交说明首行使用 `codex-`、`claude-`、`dsh-`、`antigravity-` 或 `workbuddy-` 标识。项目有明确的提交格式要求时，保留该格式并在首行中注明工具名称。
+
+五个工具的现行规则已登记为 CC Switch 中启用的提示词。日常在本仓库修改专用文件，各工具通过链接读取同一份内容。重新打开或刷新 CC Switch 提示词页时，启用的预置会读入最新内容。在 CC Switch 中切换或停用预置会写入对应目标文件。
+
+Antigravity App 支持 `~/.gemini/AGENTS.md` 和 `~/.gemini/config/AGENTS.md` 等全局位置，本机采用后者与 CC Switch 对齐，仅保留该处链接。WorkBuddy 的 `MEMORY.md` 保存用户级记忆，本机也用它加载通用全局规则。当前账号的完整路径可在 CC Switch 的 WorkBuddy 提示词页查看。重建这个链接时使用管理员权限，以便启用了 Windows RedirectionGuard 的 CC Switch 能够读取。切换 WorkBuddy 账号后，按新账号目录设置链接。
 
 Windows 默认路径中的 `~` 为 `C:\Users\jiaqi`。如果设置了 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 或 `DSH_HOME`，需在对应目录创建链接。创建文件符号链接需要相应 Windows 权限。移动仓库后需重建链接，保存规则文件时应保留链接关系。Claude Code 的项目规则加载选项由其用户设置管理。
