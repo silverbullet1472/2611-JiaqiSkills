@@ -31,20 +31,41 @@
 使用 $wangxin-presentation，根据提供的材料制作网信中心风格HTML汇报。
 ```
 
+## 本机技能共享目录
+
+本机由 CC Switch 统一分发技能。各应用已启用的技能目录通过符号链接指向 `~/.cc-switch/skills/<技能名>`。其中本仓库维护的六个技能，再由 CC Switch 中的同名链接指向本仓库实际文件，其余技能保存在 CC Switch 目录。从任意应用入口修改，都会写入对应技能的同一份文件。本仓库保留实际文件，可正常通过 Git 维护和发布。
+
+| 入口 | 技能目录 |
+| --- | --- |
+| CC Switch | `C:\Users\jiaqi\.cc-switch\skills\` |
+| Codex | `C:\Users\jiaqi\.codex\skills\` |
+| Claude Code | `C:\Users\jiaqi\.claude\skills\` |
+| DSH | `C:\Users\jiaqi\.dsh\skills\` |
+| OpenCode | `C:\Users\jiaqi\.config\opencode\skills\` |
+| Gemini 配置目录 | `C:\Users\jiaqi\.gemini\config\skills\` |
+| WorkBuddy | `C:\Users\jiaqi\.workbuddy\skills\` |
+
+2026-11-22 统一前按文件修改时间采用最新内容，旧副本保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\myskills-before-links-20261122-002109\`。本机已开启 Windows 开发者模式，CC Switch 同步方式设为“只用软链接”。移动或重命名本仓库后需要重建链接。Antigravity 对 ai-native-project 的日志规则修改已合回仓库，本次恢复前的文件保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\repair-shared-links-20261122-142547\`。
+
+已统一 16 个启用技能的 76 个应用入口，沿用 CC Switch 中各应用的启用状态。maintain-my-servers 在 Codex 中的两处较新修改已合入 CC Switch。原应用副本与受影响的旧主副本保存在 `~/.cc-switch/skill-backups/centralize-app-links-20261122-145230/`，清单见其中的 `manifest.json`。后续技能通过 CC Switch 启用或重新同步以建立应用链接，本仓库新增技能还需建立 CC Switch 到仓库的链接。在线仓库的远程更新可能覆盖本地修改，更新前保存备份或将定制维护到自己的 fork。
+
 ## 网信中心汇报说明
 
-默认采用电脑端16∶9分页HTML，图片和播放器内嵌，支持目录跳转、翻页、图片放大、全屏及打印PDF。MiSans通过小米官方服务在线加载，失败时回退微软雅黑等系统字体；断网仍可演示，字形可能不同。文案与版式规则已经包含在该Skill内，无需调用`human-presentation`。
+默认采用电脑端16∶9分页HTML，图片和播放器内嵌，支持目录跳转、翻页、图片放大、全屏及打印PDF。MiSans通过小米官方服务在线加载，失败时回退微软雅黑等系统字体；断网仍可演示，字形可能不同。技能提供演示外框、页标题和常规正文字体，正文的构图、组件与图示由当前任务设计。
 
 字体使用说明、原始视觉素材出处及制作接口见该技能的`references/`。本仓库未包含原业务汇报的输入数据或试用HTML。
 
 ## 个人全局工作约定
 
-[AGENTS.md](global-config/AGENTS.md) 是汇总共用规则和工具专用规则的母本。修改母本后，手动更新下表中受影响的版本，再将对应文件复制覆盖到目标路径。共用规则的修改需要更新三个版本。
+[AGENTS.md](global-config/AGENTS.md) 是仅含共用规则的参考稿。各工具分别维护自己的完整规则文件，共用规则调整后，手动更新受影响的专用文件。本机各应用的全局规则通过文件符号链接指向下表中的专用文件，修改专用文件即可更新对应应用。
 
 | 仓库中的版本 | 默认目标 | 内容 |
 | --- | --- | --- |
 | [AGENTS.codex.md](global-config/AGENTS.codex.md) | `~/.codex/AGENTS.md` | 共用规则和 Codex 子代理路由 |
 | [CLAUDE.md](global-config/CLAUDE.md) | `~/.claude/CLAUDE.md` | 共用规则和项目 `AGENTS.md` 读写偏好 |
 | [AGENTS.dsh.md](global-config/AGENTS.dsh.md) | `~/.dsh/AGENTS.md` | 共用规则 |
+| [AGENTS.antigravity.md](global-config/AGENTS.antigravity.md) | `~/.gemini/AGENTS.md` | 思维框架、语言与表达、首次回复称呼、提交标识 |
 
-如果设置了 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 或 `DSH_HOME`，请复制到对应的自定义目录，使用目标文件名。Claude Code 的项目规则加载选项由其用户设置管理。
+各工具创建提交时，在提交说明首行使用 `codex-`、`claude-`、`dsh-` 或 `antigravity-` 标识。项目有明确的提交格式要求时，保留该格式并在首行中注明工具名称。
+
+Windows 默认路径中的 `~` 为 `C:\Users\jiaqi`。如果设置了 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 或 `DSH_HOME`，需在对应目录创建链接。创建文件符号链接需要相应 Windows 权限。移动仓库后需重建链接，保存规则文件时应保留链接关系。Claude Code 的项目规则加载选项由其用户设置管理。
