@@ -8,6 +8,7 @@
 | [finalize-project](finalize-project/SKILL.md) | 整理验证成果、归档，并处理范围内的Git提交 |
 | [handoff-session](handoff-session/SKILL.md) | 保存工作进度，准备新会话交接 |
 | [human-presentation](human-presentation/SKILL.md) | 优化汇报页面的文案、信息层级与图文关系 |
+| [visual-explain](visual-explain/SKILL.md) | 生成自包含 SVG 图示 HTML，并用宿主内置浏览器预览 |
 | [wangxin-presentation](wangxin-presentation/SKILL.md) | 制作网信中心风格的HTML汇报，包含模板、素材与播放器 |
 | [work-reports](work-reports/SKILL.md) | 根据项目记录写周报，或根据周报文字汇总月报 |
 
@@ -33,7 +34,7 @@
 
 ## 本机技能共享目录
 
-本机由 CC Switch 统一分发技能。各应用已启用的技能目录通过符号链接指向 `~/.cc-switch/skills/<技能名>`。其中本仓库维护的六个技能，再由 CC Switch 中的同名链接指向本仓库实际文件，其余技能保存在 CC Switch 目录。从任意应用入口修改，都会写入对应技能的同一份文件。本仓库保留实际文件，可正常通过 Git 维护和发布。
+本机由 CC Switch 统一分发技能。各应用已启用的技能目录通过符号链接指向 `~/.cc-switch/skills/<技能名>`。其中本仓库维护的七个技能，再由 CC Switch 中的同名链接指向本仓库实际文件，其余技能保存在 CC Switch 目录。从任意应用入口修改，都会写入对应技能的同一份文件。本仓库保留实际文件，可正常通过 Git 维护和发布。
 
 | 入口 | 技能目录 |
 | --- | --- |
@@ -45,9 +46,25 @@
 | Gemini 配置目录 | `C:\Users\jiaqi\.gemini\config\skills\` |
 | WorkBuddy | `C:\Users\jiaqi\.workbuddy\skills\` |
 
-2026-11-22 统一前按文件修改时间采用最新内容，旧副本保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\myskills-before-links-20261122-002109\`。本机已开启 Windows 开发者模式，CC Switch 同步方式设为“只用软链接”。移动或重命名本仓库后需要重建链接。Antigravity 对 ai-native-project 的日志规则修改已合回仓库，本次恢复前的文件保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\repair-shared-links-20261122-142547\`。
+2026-11-22 统一前按文件修改时间采用最新内容，旧副本保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\myskills-before-links-20261122-002109\`。本机已开启 Windows 开发者模式，CC Switch 同步方式设为“只用软链接”。Antigravity 对 ai-native-project 的日志规则修改已合回仓库，本次恢复前的文件保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\repair-shared-links-20261122-142547\`。
 
 已统一 16 个启用技能的 76 个应用入口，沿用 CC Switch 中各应用的启用状态。maintain-my-servers 在 Codex 中的两处较新修改已合入 CC Switch。原应用副本与受影响的旧主副本保存在 `~/.cc-switch/skill-backups/centralize-app-links-20261122-145230/`，清单见其中的 `manifest.json`。后续技能通过 CC Switch 启用或重新同步以建立应用链接，本仓库新增技能还需建立 CC Switch 到仓库的链接。在线仓库的远程更新可能覆盖本地修改，更新前保存备份或将定制维护到自己的 fork。
+
+### 检查与修复中央链接
+
+CC Switch 启用 Windows RedirectionGuard 后，开发者模式下由非管理员创建的符号链接可能仍能在资源管理器中打开，却会被 CC Switch 拒绝读取。此时，应用启用操作可能报“Skill 不存在于 SSOT”。在本仓库根目录用以下命令检查，脚本会用独立进程开启 RedirectionGuard，并通过各中央链接打开对应的 `SKILL.md`。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcSwitchSkillLinks.ps1
+```
+
+新装或新增仓库技能时，先确保 CC Switch 的技能目录 `~/.cc-switch/skills` 已存在，再以当前 Windows 用户的管理员 PowerShell 在仓库根目录运行以下命令。修复后回到 CC Switch 启用所需技能。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcSwitchSkillLinks.ps1 -Repair
+```
+
+仓库移动或改名后，从新仓库根目录运行同一命令，并加上 `-PreviousRepositoryPath 'D:\旧仓库绝对路径'`。脚本只创建缺失的中央链接、替换指向当前仓库但无法读取的链接，或迁移指向指定旧仓库的同名目录符号链接。遇到普通文件、普通目录或其他目标会停止，正常链接可重复检查。应用入口和启用状态仍由 CC Switch 管理。
 
 ## 网信中心汇报说明
 
