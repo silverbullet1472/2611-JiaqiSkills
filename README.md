@@ -64,7 +64,7 @@
 | [AGENTS.codex.md](global-config/AGENTS.codex.md) | `~/.codex/AGENTS.md` | 共用规则、Codex 专用规则和子代理路由 |
 | [CLAUDE.md](global-config/CLAUDE.md) | `~/.claude/CLAUDE.md` | 共用规则和项目 `AGENTS.md` 读写偏好 |
 | [AGENTS.dsh.md](global-config/AGENTS.dsh.md) | `~/.dsh/AGENTS.md` | 共用规则 |
-| [AGENTS.antigravity.md](global-config/AGENTS.antigravity.md) | `~/.gemini/config/AGENTS.md` | 思维框架、语言与表达、首次回复称呼、提交标识 |
+| [AGENTS.antigravity.md](global-config/AGENTS.antigravity.md) | `~/.gemini/config/AGENTS.md` | 思维框架、语言与表达、首次回复称呼、提交标识、模式协作与升级提醒 |
 | [MEMORY.workbuddy.md](global-config/MEMORY.workbuddy.md) | `~/.workbuddy/user-<用户ID>-personal/MEMORY.md` | 共用规则和 WorkBuddy 提交标识 |
 
 各工具创建提交时，在提交说明首行使用 `codex-`、`claude-`、`dsh-`、`antigravity-` 或 `workbuddy-` 标识。项目有明确的提交格式要求时，保留该格式并在首行中注明工具名称。
