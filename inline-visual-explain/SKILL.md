@@ -1,6 +1,6 @@
 ---
 name: inline-visual-explain
-description: Proactively generate clean, restrained SVG or lightweight interactive HTML diagrams to explain complex concepts, system architectures, multi-step workflows, state transitions, data flows, or side-by-side comparisons. Renders inline in chat where supported (e.g. Antigravity `<agent-embed>`, Claude artifacts/widgets) and falls back cleanly to local self-contained HTML browser previews or Mermaid on Codex/DSH/CLI hosts without dumping raw SVG XML into plain text. Skip for simple factual lookups, short answers, routine code edits, or when the user asks for text only.
+description: Proactively generate clean, restrained SVG or lightweight interactive HTML diagrams whenever a visual is more intuitive than plain text or numeric tables—covering structural relationships, flows/transitions, multi-way comparisons, and spatial/proportional layouts where readers would otherwise have to picture it in their head (even if the user's prompt is short). Renders inline in chat where supported (e.g. Antigravity `<agent-embed>`, Claude artifacts/widgets) and falls back cleanly to local self-contained HTML browser previews or Mermaid on Codex/DSH/CLI hosts without dumping raw SVG XML into plain text. Skip for purely linear text lookups, routine code edits, or when the user asks for text only.
 ---
 
 # Inline Visual Explain
@@ -9,16 +9,19 @@ description: Proactively generate clean, restrained SVG or lightweight interacti
 
 ## 触发边界（偏主动）
 
-**主动使用本技能：**
-- 解释工作原理、底层机制、多步调用链路、生命周期或数据流；
-- 说明系统架构、模块分层、依赖关系或边界划分；
-- 进行方案/技术选型对比、优劣拆解或状态流转说明；
+**核心判别原则**：不管提问长短，只要内容涉及**结构关系、演化流向、多维对比或空间比例**，且**图示比纯文字/数字表更直观、能省去读者自行“脑补画面”**，就主动调用本技能。
+
+**典型适用场景：**
+- **结构关系**：系统架构、模块分层、依赖/包含关系、边界划分；
+- **演化流向**：工作原理、多步链路、状态流转、生命周期或数据流；
+- **多维对比**：方案/技术选型、优劣拆解、前后对照；
+- **空间比例**：画幅比例、网格拼图、排版布局、尺寸/占比对照（**此类图示须按真实等比缩放绘制，避免示意失真**）；
 - 用户明确要求“画图”“图示”“可视化”“结构图”“流程图”“怎么运作的”。
 
 **不要使用本技能：**
-- 简单概念的一句话定义、词典式查询或单一事实问答；
-- 常规改代码、修小 bug、跑命令等不需要结构图解的任务；
-- 用户明确要求“只用文字说明”或指定其他交付格式（如 PPT、Markdown 表格）。
+- 纯线性文本即可直达结论的单一事实查询或词典式定义；
+- 常规改代码、修小 bug、跑命令等不需要图解的任务；
+- 用户明确要求“只用文字说明”或指定其他交付格式（如 PPT、纯 Markdown 表格）。
 
 ## 快速执行路径（低延迟优先）
 
