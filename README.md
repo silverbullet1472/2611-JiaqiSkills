@@ -11,6 +11,7 @@
 | [inline-visual-explain](inline-visual-explain/SKILL.md) | 解释复杂概念、架构、链路与对比时生成内联 SVG/HTML 图解（适配 Antigravity、DSH、Codex、Claude 等桌面端） |
 | [wangxin-presentation](wangxin-presentation/SKILL.md) | 制作网信中心风格的HTML汇报，包含模板、素材与播放器 |
 | [work-reports](work-reports/SKILL.md) | 根据项目记录写周报，或根据周报文字汇总月报 |
+| [xhs-topic-judge](xhs-topic-judge/SKILL.md) | 评估单点话题发小红书的传播潜力、诊断硬伤，并基于同一素材替用户多想更高潜力的关联切口 |
 
 ## 安装与调用
 
