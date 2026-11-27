@@ -29,3 +29,10 @@
   - **顽固 bug、竞态/性能疑难、复杂算法或高风险逻辑攻坚**：建议 `/boost`
   - **整仓级重构、框架迁移或跨多阶段的大型工程**：建议 `/teamwork`
   - **需求边界模糊、关键设计分歧大，适合先访谈拍板再开工**：建议 `/grill-me`
+
+## 本地 HTML 预览
+
+- 对话内概念图解与轻量卡片优先走 Antigravity 原生 Artifact / `<agent-embed>`，不起本地服务。
+- 写入工作区的完整 HTML 交付物（如网页 PPT、原型、多文件可视化报告）需要预览时，使用本机脚本 `d:/MyFiles/02_Area/04_Dev/202611_MySkills/scripts/preview_html.py` 以 `IsDaemon: true` 启动本地静态服务（仅绑定 `127.0.0.1`、空闲 30 分钟自动退出、端口占用自动顺延，不顶替已有实例）：
+  - `python d:/MyFiles/02_Area/04_Dev/202611_MySkills/scripts/preview_html.py "<HTML文件或目录路径>"`
+- 启动后在回复中给出脚本输出的 `http://127.0.0.1:<port>/...` 预览地址。
