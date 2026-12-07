@@ -75,8 +75,8 @@ def main() -> int:
     parser.add_argument(
         "--idle",
         type=int,
-        default=1800,
-        help="空闲自动退出时间，单位秒（默认 1800，即 30 分钟；<=0 表示不自动退出）",
+        default=10800,
+        help="空闲自动退出时间，单位秒（默认 10800，即 3 小时；<=0 表示不自动退出）",
     )
     parser.add_argument(
         "--host",
