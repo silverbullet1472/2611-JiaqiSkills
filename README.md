@@ -35,12 +35,14 @@
 
 ## 本机技能共享目录
 
-本机由 CC Switch 统一分发技能。各应用已启用的技能目录通过符号链接指向 `~/.cc-switch/skills/<技能名>`。从任意应用入口修改，都会写入对应技能的同一份文件。
+本机由 CC Switch 统一管理技能的启用状态与初始分发，同步方式为**只用复制**（各应用目录保存实体副本，兼容 Antigravity 等禁止读取工作区与配置目录外软链接的工具）。
 
 技能按归属分两类存放：
 
-- **自研且可公开共享的技能**：放在本仓库根目录，通过 Git 维护并上传 GitHub，再由 CC Switch 中的同名中央链接指向本仓库实际文件。
+- **自研且可公开共享的技能**：放在本仓库根目录，通过 Git 维护并上传 GitHub，再由 `C:\Users\jiaqi\.cc-switch\skills\<技能名>` 的同名目录符号链接指向本仓库实际文件。
 - **第三方（非本人编写）或仅本机私用的技能**：直接安装到 `C:\Users\jiaqi\.cc-switch\skills\<技能名>`，不纳入本仓库；安装后在 CC Switch 中启用并同步到所需应用入口。
+
+日常修改自研技能一律在本仓库进行，不直接编辑各应用目录下的副本；改完后运行 `scripts/Sync-SkillCopies.ps1` 将最新内容镜像同步到各应用已启用的实体副本目录（不再依赖 CC Switch 界面手动点击同步）。
 
 | 入口 | 技能目录 |
 | --- | --- |
@@ -52,7 +54,17 @@
 | Gemini 配置目录 | `C:\Users\jiaqi\.gemini\config\skills\` |
 | WorkBuddy | `C:\Users\jiaqi\.workbuddy\skills\` |
 
-2026-11-22 统一前按文件修改时间采用最新内容，旧副本保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\myskills-before-links-20261122-002109\`。本机已开启 Windows 开发者模式，CC Switch 同步方式设为“只用软链接”。Antigravity 对 ai-native-project 的日志规则修改已合回仓库，本次恢复前的文件保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\repair-shared-links-20261122-142547\`。
+2026-11-22 统一前按文件修改时间采用最新内容，旧副本保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\myskills-before-links-20261122-002109\`。本机已开启 Windows 开发者模式，后续为兼容 Antigravity 的路径边界保护，CC Switch 应用分发方式已调整为“只用复制”，中央链接（`~/.cc-switch/skills` → 本仓库）保持软链接不变。Antigravity 对 ai-native-project 的日志规则修改已合回仓库，本次恢复前的文件保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\repair-shared-links-20261122-142547\`。
+
+### 同步技能副本到各应用
+
+在本仓库修改自研技能后，运行以下命令将最新内容同步到各应用已启用的实体副本目录（只更新目标目录中已存在的实体技能，不影响未启用技能、本地独有技能及软链接）：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-SkillCopies.ps1
+```
+
+只同步指定技能可传 `-Skill <技能名>`；只检查差异不写入可加 `-Check`；同时同步 `~/.cc-switch/skills` 中的第三方技能可加 `-All`。后续接入新 Agent 时，在 `scripts/Sync-SkillCopies.ps1` 的 `$TargetRoots` 中追加其技能目录即可。
 
 已统一 16 个启用技能的 76 个应用入口，沿用 CC Switch 中各应用的启用状态。maintain-my-servers 在 Codex 中的两处较新修改已合入 CC Switch。原应用副本与受影响的旧主副本保存在 `~/.cc-switch/skill-backups/centralize-app-links-20261122-145230/`，清单见其中的 `manifest.json`。后续技能通过 CC Switch 启用或重新同步以建立应用链接，本仓库新增技能还需建立 CC Switch 到仓库的链接。在线仓库的远程更新可能覆盖本地修改，更新前保存备份或将定制维护到自己的 fork。
 
