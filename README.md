@@ -1,6 +1,6 @@
 # Jiaqi Skills
 
-个人维护的 Codex Skills，按使用场景独立安装。
+本仓库维护个人自研技能和各客户端的全局规则。技能可按使用场景独立安装。
 
 | Skill | 用途 |
 |---|---|
@@ -12,11 +12,11 @@
 | [wangxin-presentation](wangxin-presentation/SKILL.md) | 制作网信中心风格的HTML汇报，包含模板、素材与播放器 |
 | [work-reports](work-reports/SKILL.md) | 根据项目记录写周报，或根据周报文字汇总月报 |
 | [xhs-preflight](xhs-preflight/SKILL.md) | 发布前联合检查小红书文案、配图和视频，定位导流、隐私与事实风险，按需对照账号历史数据 |
-| [xhs-topic-judge](xhs-topic-judge/SKILL.md) | 评估单点话题发小红书的传播潜力、诊断硬伤，并基于同一素材替用户多想更高潜力的关联切口 |
+| [xhs-topic-judge](xhs-topic-judge/SKILL.md) | 判断小红书选题是否值得发，根据现有素材建议打磨、换角度或合并 |
 
 ## 安装与调用
 
-将需要的整个Skill文件夹复制到个人技能目录：
+手动安装 Codex 技能时，按系统和配置选择目标目录，复制整个技能文件夹。
 
 - Windows：`%USERPROFILE%\.codex\skills\`
 - macOS / Linux：`~/.codex/skills/`
@@ -24,7 +24,7 @@
 
 目录结构应为`skills/<技能名>/SKILL.md`。保留该技能文件夹里的`assets`、`references`、`scripts`和`agents`等配套文件，不要只复制`SKILL.md`。避免覆盖已经修改过的同名技能。
 
-安装后在后续消息中使用`$技能名`，例如：
+安装后，在消息中用 `$技能名` 调用。
 
 ```text
 使用 $work-reports，根据当前项目工作记录写上周周报。
@@ -36,14 +36,9 @@
 
 ## 本机技能共享目录
 
-本机由 CC Switch 统一管理技能的启用状态与初始分发，同步方式为**只用复制**（各应用目录保存实体副本，兼容 Antigravity 等禁止读取工作区与配置目录外软链接的工具）。
+本机由 CC Switch 管理技能的启用状态与初始分发，同步方式为**只用复制**。各应用目录保存实体副本，兼容 Antigravity 等限制跨目录链接的工具。
 
-技能按归属分两类存放：
-
-- **自研且可公开共享的技能**：放在本仓库根目录，通过 Git 维护并上传 GitHub，再由 `C:\Users\jiaqi\.cc-switch\skills\<技能名>` 的同名目录符号链接指向本仓库实际文件。
-- **第三方（非本人编写）或仅本机私用的技能**：直接安装到 `C:\Users\jiaqi\.cc-switch\skills\<技能名>`，不纳入本仓库；安装后在 CC Switch 中启用并同步到所需应用入口。
-
-日常修改自研技能一律在本仓库进行，不直接编辑各应用目录下的副本；改完后运行 `scripts/Sync-SkillCopies.ps1` 将最新内容镜像同步到各应用已启用的实体副本目录（不再依赖 CC Switch 界面手动点击同步）。
+自研技能只在本仓库根目录下修改。`~/.cc-switch/skills/<技能名>` 通过同名目录符号链接指向源码。第三方或仅本机维护的技能直接安装到 CC Switch 中央目录。新增自研技能先[建立中央链接](#检查与修复中央链接)，再在 CC Switch 中启用并分发初始副本。
 
 | 入口 | 技能目录 |
 | --- | --- |
@@ -55,19 +50,18 @@
 | Gemini 配置目录 | `C:\Users\jiaqi\.gemini\config\skills\` |
 | WorkBuddy | `C:\Users\jiaqi\.workbuddy\skills\` |
 
-2026-11-22 统一前按文件修改时间采用最新内容，旧副本保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\myskills-before-links-20261122-002109\`。本机已开启 Windows 开发者模式，后续为兼容 Antigravity 的路径边界保护，CC Switch 应用分发方式已调整为“只用复制”，中央链接（`~/.cc-switch/skills` → 本仓库）保持软链接不变。Antigravity 对 ai-native-project 的日志规则修改已合回仓库，本次恢复前的文件保存在 `C:\Users\jiaqi\.cc-switch\skill-backups\repair-shared-links-20261122-142547\`。
-
 ### 同步技能副本到各应用
 
-在本仓库修改自研技能后，运行以下命令将最新内容同步到各应用已启用的实体副本目录（只更新目标目录中已存在的实体技能，不影响未启用技能、本地独有技能及软链接）：
+在仓库根目录运行[同步脚本](scripts/Sync-SkillCopies.ps1)。只改了个别技能时，按技能分别同步和复查，避免分发其他进行中的改动。
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-SkillCopies.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-SkillCopies.ps1 -Skill xhs-preflight
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-SkillCopies.ps1 -Skill xhs-preflight -Check
 ```
 
-只同步指定技能可传 `-Skill <技能名>`；只检查差异不写入可加 `-Check`；同时同步 `~/.cc-switch/skills` 中的第三方技能可加 `-All`。后续接入新 Agent 时，在 `scripts/Sync-SkillCopies.ps1` 的 `$TargetRoots` 中追加其技能目录即可。
+省略 `-Skill` 时默认处理全部自研技能，加 `-All` 按 CC Switch 中央目录处理，包含第三方技能。`-Check` 只读比较相对路径、目录和文件 SHA-256，发现差异时退出码为 1。同步后自动复验内容。接入新应用时，在脚本的 `$TargetRoots` 中追加技能目录。
 
-已统一 16 个启用技能的 76 个应用入口，沿用 CC Switch 中各应用的启用状态。maintain-my-servers 在 Codex 中的两处较新修改已合入 CC Switch。原应用副本与受影响的旧主副本保存在 `~/.cc-switch/skill-backups/centralize-app-links-20261122-145230/`，清单见其中的 `manifest.json`。后续技能通过 CC Switch 启用或重新同步以建立应用链接，本仓库新增技能还需建立 CC Switch 到仓库的链接。在线仓库的远程更新可能覆盖本地修改，更新前保存备份或将定制维护到自己的 fork。
+脚本以已存在且含普通文件 `SKILL.md` 的同名实体目录识别副本，不读写 CC Switch 开关，不补建缺失目录，跳过技能目录链接。目标根路径经过链接、技能内部含链接或缺少标记时会停止。**镜像会覆盖副本内的本地修改并移除多余文件**，排除 `.git` 和 `__pycache__`。需要保留的定制先合入源码。
 
 ### 检查与修复中央链接
 
@@ -85,6 +79,10 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcS
 
 仓库移动或改名后，从新仓库根目录运行同一命令，并加上 `-PreviousRepositoryPath 'D:\旧仓库绝对路径'`。脚本只创建缺失的中央链接、替换指向当前仓库但无法读取的链接，或迁移指向指定旧仓库的同名目录符号链接。遇到普通文件、普通目录或其他目标会停止，正常链接可重复检查。应用入口和启用状态仍由 CC Switch 管理。
 
+## 对话图示
+
+全局偏好决定何时画图。简单关系可直接用文字、层级、表格或箭头表达。图示能明显帮助理解时，即使问题很短也主动展示。[技能入口](inline-visual-explain/SKILL.md)按问题选择图示和参考页，各应用负责呈现。
+
 ## 网信中心汇报说明
 
 默认采用电脑端16∶9分页HTML，图片和播放器内嵌，支持目录跳转、翻页、图片放大、全屏及打印PDF。MiSans通过小米官方服务在线加载，失败时回退微软雅黑等系统字体；断网仍可演示，字形可能不同。技能提供演示外框、页标题和常规正文字体，正文的构图、组件与图示由当前任务设计。
@@ -93,19 +91,32 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcS
 
 ## 个人全局工作约定
 
-[AGENTS.md](global-config/AGENTS.md) 是共用规则的参考稿。各工具分别维护自己的完整规则文件，共用规则调整后，手动更新受影响的专用文件。任务理解与协作、实现复杂度与错误处理、测试范围与验证、交付条件以及子代理路由仅用于 Codex。下表中五个工具的全局规则入口都通过文件符号链接指向各自的仓库文件。
+[共用规则参考稿](global-config/AGENTS.reference.md) 仅供维护时查阅，避免以项目指令加载。各工具通过文件符号链接读取各自的专用文件。修改共用偏好时，手动更新受影响的版本。Codex 的工程、验证、交付和子代理协作约定只在 Codex 版本维护。
 
 | 仓库中的版本 | 默认目标 | 内容 |
 | --- | --- | --- |
 | [AGENTS.codex.md](global-config/AGENTS.codex.md) | `~/.codex/AGENTS.md` | 共用规则、Codex 专用规则和子代理路由 |
+| [AGENTS.codex.md](global-config/AGENTS.codex.md) | `~/AppData/Local/T3CodeDIY/CodexHome/AGENTS.md` | T3 Code 的 Codex 入口，共用同一份规则 |
 | [CLAUDE.md](global-config/CLAUDE.md) | `~/.claude/CLAUDE.md` | 共用规则和项目 `AGENTS.md` 读写偏好 |
 | [AGENTS.dsh.md](global-config/AGENTS.dsh.md) | `~/.dsh/AGENTS.md` | 共用规则 |
 | [AGENTS.antigravity.md](global-config/AGENTS.antigravity.md) | `~/.gemini/config/AGENTS.md` | 思维框架、客观立场与反迎合、语言与表达、每次回复称呼、提交标识、模式协作与升级提醒 |
 | [MEMORY.workbuddy.md](global-config/MEMORY.workbuddy.md) | `~/.workbuddy/user-<用户ID>-personal/MEMORY.md` | 共用规则和 WorkBuddy 提交标识 |
+| [AGENTS.opencode.md](global-config/AGENTS.opencode.md) | `~/.config/opencode/AGENTS.md` | 原有语言和项目规则偏好、对话图示 |
+| [AGENTS.t3-antigravity.md](global-config/AGENTS.t3-antigravity.md) | `~/AppData/Local/T3CodeDIY/Data/userdata/providers/antigravity/<配置ID>/AGENTS.md` | T3 的 Antigravity 提供商专用图示偏好 |
+
+在仓库根目录用 PowerShell 7 运行[全局链接脚本](scripts/Repair-GlobalRuleLinks.ps1)。默认只读检查上述入口的目标和 RedirectionGuard 下的可读性。修复时使用当前用户的管理员 PowerShell 7。
+
+```powershell
+./scripts/Repair-GlobalRuleLinks.ps1 -Check
+./scripts/Repair-GlobalRuleLinks.ps1 -Repair -WhatIf
+./scripts/Repair-GlobalRuleLinks.ps1 -Repair
+```
+
+脚本只重建指向本仓库且受保护读取失败的文件链接。迁移时另加 `-PreviousRepositoryPath 'D:\旧仓库绝对路径'`，仅匹配旧仓库 `global-config` 下对应的同名文件。遇到普通文件、未知目标或已安装目录中缺失的入口会停止，不自动覆盖或创建。WorkBuddy 或 T3 Antigravity 有多个配置时，分别用 `-WorkBuddyProfile 'user-<用户ID>-personal'`、`-AntigravityProfile '<配置ID>'` 指定目录名。
 
 各工具创建提交时，在提交说明首行使用 `codex-`、`claude-`、`dsh-`、`antigravity-` 或 `workbuddy-` 标识。项目有明确的提交格式要求时，保留该格式并在首行中注明工具名称。
 
-五个工具的现行规则已登记为 CC Switch 中启用的提示词。日常在本仓库修改专用文件，各工具通过链接读取同一份内容。重新打开或刷新 CC Switch 提示词页时，启用的预置会读入最新内容。在 CC Switch 中切换或停用预置会写入对应目标文件。
+Codex、Claude、DSH、Antigravity 和 WorkBuddy 的规则已登记为 CC Switch 中启用的提示词。日常在本仓库修改专用文件，各工具通过链接读取同一份内容。重新打开或刷新 CC Switch 提示词页时，启用的预置会读入最新内容。在 CC Switch 中切换或停用预置会写入对应目标文件。
 
 Antigravity App 支持 `~/.gemini/AGENTS.md` 和 `~/.gemini/config/AGENTS.md` 等全局位置，本机采用后者与 CC Switch 对齐，仅保留该处链接。WorkBuddy 的 `MEMORY.md` 保存用户级记忆，本机也用它加载通用全局规则。当前账号的完整路径可在 CC Switch 的 WorkBuddy 提示词页查看。重建这个链接时使用管理员权限，以便启用了 Windows RedirectionGuard 的 CC Switch 能够读取。切换 WorkBuddy 账号后，按新账号目录设置链接。
 

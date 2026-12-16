@@ -1,10 +1,10 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
 param(
-    [string[]]$Skill,
+    [ValidateNotNullOrEmpty()][string[]]$Skill,
     [switch]$All,
     [switch]$Check,
-    [string[]]$TargetRoots
+    [ValidateNotNullOrEmpty()][string[]]$TargetRoots
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,6 +21,50 @@ if (-not $TargetRoots -or $TargetRoots.Count -eq 0) {
         (Join-Path $env:USERPROFILE '.gemini\config\skills'),
         (Join-Path $env:USERPROFILE '.workbuddy\skills')
     )
+}
+
+function Assert-PhysicalPath([string]$Path) {
+    for ($dir = [IO.DirectoryInfo]::new($Path); $dir; $dir = $dir.Parent) {
+        if (!$dir.Exists -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "目录缺失或经过重解析点，停止同步：$dir"
+        }
+    }
+}
+
+$excluded = @('.git', '__pycache__')
+function Get-SkillManifest([string]$Path) {
+    # 逐层检查，避免 Windows PowerShell 5.1 递归进入目录链接。
+    $manifest = @{}
+    $pending = [Collections.Generic.Stack[string]]::new()
+    $pending.Push($Path)
+    while ($pending.Count) {
+        foreach ($item in Get-ChildItem -LiteralPath $pending.Pop() -Force) {
+            if ($item.Name -in $excluded) { continue }
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.LinkType -eq 'HardLink') {
+                throw "技能内存在链接，停止同步：$($item.FullName)"
+            }
+            $relative = $item.FullName.Substring($Path.Length + 1)
+            if ($item.PSIsContainer) {
+                $manifest[$relative] = 'Directory'
+                $pending.Push($item.FullName)
+            } else {
+                $manifest[$relative] = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash
+                if (!$manifest[$relative]) { throw "无法校验文件：$($item.FullName)" }
+            }
+        }
+    }
+    if (!$manifest['SKILL.md'] -or $manifest['SKILL.md'] -eq 'Directory') {
+        throw "缺少普通文件 SKILL.md，不镜像此目录：$Path"
+    }
+    return $manifest
+}
+
+function Test-SameManifest($Expected, $Actual) {
+    if ($Expected.Count -ne $Actual.Count) { return $false }
+    foreach ($key in $Expected.Keys) {
+        if ($Expected[$key] -ne $Actual[$key]) { return $false }
+    }
+    return $true
 }
 
 function Resolve-SkillSource([string]$Name) {
@@ -57,7 +101,12 @@ if (-not $skillNames.Count) {
 
 $sources = [ordered]@{}
 foreach ($name in $skillNames) {
-    $sources[$name] = [IO.Path]::GetFullPath((Resolve-SkillSource -Name $name))
+    if ($name -match '[\\/:*?"<>|]|[. ]$' -or [string]::IsNullOrWhiteSpace($name)) {
+        throw "技能名必须是单个目录名：$name"
+    }
+    $source = [IO.Path]::GetFullPath((Resolve-SkillSource -Name $name))
+    Assert-PhysicalPath $source
+    $sources[$name] = [pscustomobject]@{ Path=$source; Manifest=Get-SkillManifest $source }
 }
 
 $updatedCount = 0
@@ -67,60 +116,53 @@ $diffCount = 0
 $checkedTargets = 0
 
 foreach ($root in $TargetRoots) {
-    if (-not (Test-Path -LiteralPath $root -PathType Container)) {
-        continue
-    }
-    $fullRoot = [IO.Path]::GetFullPath($root)
-
+    if (!(Test-Path -LiteralPath $root -PathType Container)) { continue }
+    $fullRoot = (Get-Item -LiteralPath $root -Force).FullName
+    Assert-PhysicalPath $fullRoot
     foreach ($name in $sources.Keys) {
-        $source = $sources[$name]
+        $source = $sources[$name].Path
         $dest = Join-Path $fullRoot $name
-        if (-not (Test-Path -LiteralPath $dest)) {
-            continue
-        }
-
+        if (!(Test-Path -LiteralPath $dest)) { continue }
         $destItem = Get-Item -LiteralPath $dest -Force
-        if (-not $destItem.PSIsContainer) {
-            throw "目标不是目录：$dest"
-        }
         if ($destItem.Attributes -band [IO.FileAttributes]::ReparsePoint) {
             $skippedLinkCount++
             Write-Host "[跳过-软链] $dest"
             continue
         }
-
-        $fullDest = [IO.Path]::GetFullPath($dest)
-        if ($fullDest -eq $source) {
-            throw "源目录与目标目录相同，已中止：$fullDest"
+        if (!$destItem.PSIsContainer) { throw "目标不是目录：$dest" }
+        $dest = $destItem.FullName
+        foreach ($base in @($repository, $central)) {
+            if ("$dest\".StartsWith("$base\", [StringComparison]::OrdinalIgnoreCase) -or
+                "$base\".StartsWith("$dest\", [StringComparison]::OrdinalIgnoreCase)) {
+                throw "目标与源码目录重叠，已中止：$dest"
+            }
         }
 
+        $expected = $sources[$name].Manifest
         $checkedTargets++
-        $args = @(
-            $source,
-            $fullDest,
-            '/MIR',
-            '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/NP',
-            '/XD', '.git', '__pycache__'
-        )
+        if (Test-SameManifest $expected (Get-SkillManifest $dest)) {
+            $upToDateCount++
+            continue
+        }
         if ($Check) {
-            $args += '/L'
+            $diffCount++
+            Write-Host "[有差异] $name -> $dest"
+            continue
         }
 
-        $null = & robocopy.exe @args
+        # 仅镜像有差异的副本。覆盖同大小同写入时间时的 Same、Modified 和 Tweaked 三种分类。
+        $options = @('/E', '/PURGE', '/IS', '/IM', '/IT', '/XJ', '/R:1', '/W:1',
+            '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/NP', '/XD') + $excluded + '/XF' + $excluded
+        $output = & robocopy.exe $source $dest @options
         $code = $LASTEXITCODE
         if ($code -ge 8) {
-            throw "robocopy 同步失败（退出码 $code）：$source -> $fullDest"
+            throw "robocopy 同步失败（退出码 $code）：$source -> $dest $output"
         }
-
-        if ($code -eq 0) {
-            $upToDateCount++
-        } elseif ($Check) {
-            $diffCount++
-            Write-Host "[有差异] $name -> $fullDest"
-        } else {
-            $updatedCount++
-            Write-Host "[已同步] $name -> $fullDest"
+        if (!(Test-SameManifest $expected (Get-SkillManifest $dest))) {
+            throw "同步后内容校验失败：$source -> $dest"
         }
+        $updatedCount++
+        Write-Host "[已同步] $name -> $dest"
     }
 }
 
