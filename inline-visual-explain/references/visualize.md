@@ -1,6 +1,6 @@
 # 本机 Visualize 索引
 
-OpenAI Visualize 1.1.0（Proprietary），仅供个人使用。下列原版资料相对技能目录的 `local/visualize/`。先确认 `modules.json` 存在。缺少资源、对外发布、宿主不支持 import map 或 data 模块时，用[通用方案](components.md)。Codex Desktop 直接交给官方技能。
+OpenAI Visualize 1.1.0，仅供个人使用。下列原版资料相对技能目录的 `local/visualize/`。先确认 `modules.json` 存在。缺少资源、对外发布、宿主不支持 import map 或 data 模块时，用[通用方案](components.md)。Codex Desktop 直接交给官方技能。
 
 ## 只取需要的片段
 

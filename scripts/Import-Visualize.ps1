@@ -41,7 +41,7 @@ foreach ($folder in 'assets','components','widgets','scripts') {
 }
 foreach ($file in $pending.Keys) { [IO.File]::WriteAllBytes($file, $pending[$file]) }
 $modules | ConvertTo-Json | Set-Content -LiteralPath "$dest/modules.json"
-Copy-Item -LiteralPath "$PluginRoot/.codex-plugin/plugin.json" -Destination "$dest/plugin.json"
+$plugin | Select-Object -Property * -ExcludeProperty license | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath "$dest/plugin.json"
 foreach ($name in 'advanced-charts','chart-examples','comparisons','controls','technical-illustrations','maps') {
     Copy-Item -LiteralPath "$src/$name.md" -Destination $dest
 }
@@ -69,6 +69,6 @@ foreach ($name in 'acorn.LICENSE.txt','acorn.mjs','check.mjs') {
     Copy-Item -LiteralPath "$src/scripts/$name" -Destination "$dest/scripts"
 }
 Copy-Item -LiteralPath "$src/assets/visualize.css" -Destination "$dest/assets"
-Write-Output "已导入 OpenAI Visualize $($plugin.version)（$($plugin.license)），校验 $($modules.Count) 个模块。"
+Write-Output "已导入 OpenAI Visualize $($plugin.version)，校验 $($modules.Count) 个模块。"
 & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "$PSScriptRoot/Sync-SkillCopies.ps1" -Skill inline-visual-explain
 if ($LASTEXITCODE) { throw '同步技能副本失败' }

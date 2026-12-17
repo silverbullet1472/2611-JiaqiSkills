@@ -85,7 +85,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcS
 
 - Codex Desktop 优先官方 Visualize。本机 T3 Code 定制版（L4 Code）的 `%USERPROFILE%\AppData\Local\L4 Code\CodexHome` 使用独立配置，技能目录和个人规则与默认 Codex 共用。保持 CC Switch 的 Codex 分发开启，只在默认 `~/.codex/config.toml` 的 `[[skills.config]]` 中按自研技能的 SKILL.md 绝对路径设置 `enabled = false`。其他共用默认配置的 Codex 客户端也会停用它。迁移时按实际 CODEX_HOME 检查。
 - T3 Code 按当前工具选择 `html_preview` 和 `html_render`，见[官方说明](https://t3.codes/docs/html-renders)。Antigravity 应用遵循内置 generative_ui。T3 的 Antigravity 提供商复用技能目录，但本机版本只从 Gemini 根目录同步全局规则，当前独立配置的根目录另链接一份包含五条思维原则和 T3 图示偏好的规则。更换提供商配置目录时核对链接。
-- [本机 Visualize 索引](inline-visual-explain/references/visualize.md)指向 OpenAI Visualize 1.1.0 的资料和模块。`inline-visual-explain/local/visualize/` 随个人私有仓库版本管理，保留插件清单、来源和许可信息。插件清单标注 `Proprietary`，不要将这些资源或嵌入模块的 HTML 公开分发。
+- 仅供个人使用。本项目复用 [OpenAI Visualize 1.1.0](inline-visual-explain/references/visualize.md) 的图表与交互模块、样式和代码检查器，节选其组件文档，并借鉴图表示例和技术插图的设计。
 - 从私有仓库检出后即可离线使用。需要重建资源时，在装有对应版本插件的环境用 PowerShell 7 运行 [Import-Visualize.ps1](scripts/Import-Visualize.ps1)。脚本读取已安装插件，下载并校验缺少的固定版本模块，然后同步技能。
 
 ## 网信中心汇报说明
