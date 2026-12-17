@@ -1,0 +1,26 @@
+{
+  "plot": {
+    "sha256": "0e18471ff907f74f47f6be94a0d31a3b38696ee9ee0ae83fb75c87970ac28058",
+    "url": "https://persistent.oaistatic.com/plugins/visualize/charts/1.13.7/plot.js"
+  },
+  "controls": {
+    "sha256": "048505da237f938ba765f95f20f1b5cfdecc868202e62cd254dfbc1adea2ceca",
+    "url": "https://persistent.oaistatic.com/plugins/visualize/charts/1.13.7/controls.js"
+  },
+  "calendar": {
+    "sha256": "595540de81934d3d91b79ec0fc3b4276c1289f373e8ce3622606341b4b356a96",
+    "url": "https://persistent.oaistatic.com/plugins/visualize/widgets/10fdc1db6858d60067d0af8f93712b0f725e61c2abc681b7a9e16afd7cae5861/calendar.js"
+  },
+  "waterfall": {
+    "sha256": "54d4ea01c6b1b8d86a565d4ee6185e92bca0a93451b9d9ba7c38a0a38eb320eb",
+    "url": "https://persistent.oaistatic.com/plugins/visualize/widgets/10fdc1db6858d60067d0af8f93712b0f725e61c2abc681b7a9e16afd7cae5861/waterfall.js"
+  },
+  "flame-chart": {
+    "sha256": "00bdc2b384412999e235fc9b434993130eb90e04e7888cdb643c0a03465cf5dc",
+    "url": "https://persistent.oaistatic.com/plugins/visualize/widgets/10fdc1db6858d60067d0af8f93712b0f725e61c2abc681b7a9e16afd7cae5861/flame-chart.js"
+  },
+  "stack-trace": {
+    "sha256": "d0e0c77468aa90749026780e9f851aca1ea483752dc96e45e8729e5385bd4104",
+    "url": "https://persistent.oaistatic.com/plugins/visualize/widgets/10fdc1db6858d60067d0af8f93712b0f725e61c2abc681b7a9e16afd7cae5861/stack-trace.js"
+  }
+}

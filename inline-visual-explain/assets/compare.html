@@ -1,0 +1,52 @@
+<style>
+#runs {flex:1}
+#options {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px;margin:12px 0}
+.cost {display:flex;grid-column:1/-1;background:color-mix(in srgb,currentColor 6%,transparent);height:20px;border-radius:4px;overflow:hidden}
+.cost i {background:var(--a)}
+.cost i:first-child {background:repeating-linear-gradient(135deg,transparent 0 3px,var(--b) 3px 6px),color-mix(in srgb,var(--b) 22%,transparent)}
+#options small {display:inline-block;margin-left:8px}
+#decision {border-top:1px solid var(--line);padding-top:8px}
+</style>
+<div class="row">
+ <label for="runs">执行 <strong id="number"></strong> 次</label>
+ <input id="runs" type="range" min="1">
+ <output id="answer" for="runs"></output>
+</div>
+<div id="options"></div>
+<div id="decision" class="row"><small>斜纹为准备时间，实色为串行执行时间</small><strong id="cross"></strong></div>
+<script>
+const {options,limit,initial}=JSON.parse(document.getElementById('source').textContent)
+const input=document.getElementById('runs'), list=document.getElementById('options')
+input.max=limit
+input.value=initial
+const max=Math.max(...options.map(([,fixed,each])=>fixed+each*limit))
+const [[a,f,x],[b,g,y]]=options
+const cross=(g-f)/(x-y)
+if(cross>=1 && cross<=limit){
+ document.getElementById('cross').textContent=Number.isInteger(cross)?cross+' 次时持平':'临界点在 '+Math.floor(cross)+' 到 '+Math.ceil(cross)+' 次之间'
+}
+const update=options.map(([name,fixed,each])=>{
+ const desc=document.createElement('div'), spec=document.createElement('small')
+ desc.textContent=name
+ spec.textContent='准备 '+fixed+' ms ＋ 每次 '+each+' ms'
+ desc.append(spec)
+ const result=document.createElement('strong'), bar=document.createElement('div')
+ bar.className='cost'
+ bar.innerHTML='<i></i><i></i>'
+ bar.firstChild.style.width=fixed/max*100+'%'
+ list.append(desc,result,bar)
+ return n=>{
+  bar.lastChild.style.width=n*each/max*100+'%'
+  result.textContent=(fixed+n*each)+' ms'
+ }
+})
+function draw(){
+ const n=input.valueAsNumber
+ document.getElementById('number').textContent=n
+ update.forEach(fn=>fn(n))
+ const diff=f+n*x-(g+n*y)
+ document.getElementById('answer').textContent=diff===0?'两者耗时相同':(diff<0?a:b)+' 快 '+Math.abs(diff)+' ms'
+}
+input.oninput=draw
+draw()
+</script>

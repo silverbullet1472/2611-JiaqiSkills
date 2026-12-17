@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>存储接口的方向</title>
+<style>
+body {margin:0;font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif;color:var(--foreground,CanvasText);--ink:var(--chart-1,#1969b4);--rule:color-mix(in srgb,currentColor 30%,transparent)}
+header {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+select {font:inherit;color:inherit;background:var(--background,Canvas);padding:6px;border:1px solid var(--rule);border-radius:6px}
+main {display:grid;grid-template-columns:1fr 44px 1fr;align-items:center;margin:14px 0;text-align:center}
+section {display:grid;grid-template-columns:1fr;gap:8px}
+small {font-size:12px}
+.core {border:1px dashed var(--rule);border-radius:12px;padding:10px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.node {border:1px solid var(--rule);border-radius:6px;padding:8px 3px}
+.port {border:2px solid var(--ink);font-weight:600}
+.arrow {justify-self:center;height:26px;border-left:2px solid currentColor;position:relative}
+.arrow:after {content:"";width:8px;height:8px;position:absolute;bottom:0;left:-6px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0}
+#edge {display:grid;justify-items:center;align-self:end;margin-bottom:25px;gap:5px;color:var(--ink)}
+#edge span {position:relative;display:block;width:32px;border-top:2px dashed}
+#edge span:before {content:"";position:absolute;width:8px;height:8px;left:0;top:-6px;transform:rotate(45deg);border:solid;border-width:0 0 2px 2px}
+#edge.active span {transform:scaleX(-1);border-top-style:solid}
+#db {align-self:end;padding-bottom:11px}
+#db svg {display:block;margin:auto;max-width:100%;height:58px}
+output {display:block;border-top:1px solid var(--rule);padding:8px 0}
+@media (pointer:coarse){select{min-height:44px}}
+@media (prefers-color-scheme:dark){body{--ink:var(--chart-1,#78befc)}}
+</style>
+</head>
+<body>
+<header><strong>订单如何写入存储</strong>
+<select aria-label="观察视角" id="mode"><option>源码依赖</option><option>运行时调用</option></select></header>
+<main>
+ <section class="core"><small>业务核心</small><div class="node">订单服务</div>
+ <div class="arrow" aria-hidden="true"></div><div class="node port">存储接口</div></section>
+ <div id="edge"><small>实现</small><span aria-hidden="true"></span></div>
+ <section id="db"><small>基础设施</small>
+ <svg viewBox="0 0 80 58" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+  <path d="M14 11v36a26 8 0 0 0 52 0V11M14 29a26 8 0 0 0 52 0"/>
+  <ellipse cx="40" cy="11" rx="26" ry="8" stroke="var(--ink)" fill="color-mix(in srgb,var(--ink) 18%,transparent)"/>
+ </svg><div class="node">SQLite 适配器</div></section>
+</main>
+<output for="mode">订单服务和适配器都依赖核心定义的接口。替换适配器不需要改订单服务。</output>
+<script>
+if (!getComputedStyle(document.documentElement).getPropertyValue('--foreground'))
+ document.documentElement.style.colorScheme='light dark'
+const select=document.getElementById('mode'), edge=document.getElementById('edge')
+const note=document.querySelector('output'), initial=note.textContent
+select.onchange=()=>{
+ const runtime=select.selectedIndex===1
+ edge.classList.toggle('active',runtime)
+ edge.firstElementChild.textContent=runtime?'分派':'实现'
+ note.textContent=runtime?'订单服务通过接口调用已注入的 SQLite 适配器，由它执行写入。':initial
+}
+</script>
+</body>
+</html>

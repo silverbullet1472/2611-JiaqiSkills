@@ -1,87 +1,32 @@
 ---
 name: inline-visual-explain
-description: Proactively generate clean, restrained SVG or lightweight interactive HTML diagrams whenever a visual is more intuitive than plain text or numeric tables—covering structural relationships, flows/transitions, multi-way comparisons, and spatial/proportional layouts where readers would otherwise have to picture it in their head (even if the user's prompt is short). Renders inline in chat where supported (e.g. Antigravity `<agent-embed>`, Claude artifacts/widgets) and falls back cleanly to local self-contained HTML browser previews or Mermaid on Codex/DSH/CLI hosts without dumping raw SVG XML into plain text. Skip for purely linear text lookups, routine code edits, or when the user asks for text only.
+description: 主动用内联图示或轻量交互解释原理、架构依赖、异步流程、方案取舍、空间比例和数据变化。适用于 T3 Code、Antigravity 等对话宿主。Codex Desktop 优先官方 Visualize。
 ---
 
-# Inline Visual Explain
+# 在对话中用图解释
 
-用结构化的 SVG 图解或轻量 HTML 卡片解释复杂概念。相比大段纯文字，清晰的空间结构、流向与对比能大幅降低理解成本。
+先想清读者要看出什么。若要在脑中连线、对齐尺度、推演先后或反复代入参数，即使提问很短也主动出图。单一事实、简单查值、日常代码修改直接答。尊重纯文字、指定表格等要求。制作网页、文件或改项目时按原任务交付。
 
-## 触发边界（偏主动）
+## 选最直接的表达
 
-**核心判别原则**：不管提问长短，只要内容涉及**结构关系、演化流向、多维对比或空间比例**，且**图示比纯文字/数字表更直观、能省去读者自行“脑补画面”**，就主动调用本技能。
+| 读者想知道 | 首选视图 | 按需深入 |
+| --- | --- | --- |
+| 谁依赖谁，东西去了哪里 | 分组和有向边，关键对象画出内部结构 | [技术插图与布局](references/design-guide.md) |
+| 哪一步在等待，何时能返回 | 有消息用泳道，有耗时用同轴时间条 | [流程与时序](references/design-guide.md#时序) |
+| 哪个合适，差多少 | 定性条件用表，同量纲用对齐条或成对点，突出决策边界 | [比较与数据](references/data.md) |
+| 比例、分布或趋势如何变化 | 等比轮廓、分布图、折线，标出参照或转折 | [复杂分析](references/data.md#组合分析) |
+| 改一个条件会怎样 | 一个可操作的变量、一张随之变化的主图、一个结果 | [交互与模拟](references/interaction.md) |
 
-**典型适用场景：**
-- **结构关系**：系统架构、模块分层、依赖/包含关系、边界划分；
-- **演化流向**：工作原理、多步链路、状态流转、生命周期或数据流；
-- **多维对比**：方案/技术选型、优劣拆解、前后对照；
-- **空间比例**：画幅比例、网格拼图、排版布局、尺寸/占比对照（**此类图示须按真实等比缩放绘制，避免示意失真**）；
-- 用户明确要求“画图”“图示”“可视化”“结构图”“流程图”“怎么运作的”。
+首屏就能看出主关系。中文标签放在图形旁，正文约 14px，小字至少 12 个屏幕像素。窄屏重排，避免等比缩小文字。颜色跟随宿主，用位置、线型或文字同时编码差异。保留真实分支、单位和缺失值，区分示例、推算与实测。
 
-**不要使用本技能：**
-- 纯线性文本即可直达结论的单一事实查询或词典式定义；
-- 常规改代码、修小 bug、跑命令等不需要图解的任务；
-- 用户明确要求“只用文字说明”或指定其他交付格式（如 PPT、纯 Markdown 表格）。
+## 直接展示
 
-## 快速执行路径（低延迟优先）
+按当前聊天宿主选通道，模型名称不能决定渲染方式。
 
-1. **常规概念图（Antigravity 内的流程、分层架构、左右对比）**：
-   - **直接依据下方「速查规范」一步出图，不要额外读取 `references/`**，省去多余文件读取轮次。
-2. **复杂场景再按需加载**：
-   - 需要完整 8 色板、暗色专题色、时序泳道或步进器模板时，读取 [design-guide.md](references/design-guide.md)；
-   - 运行在非 Antigravity 宿主（Codex / DSH / Claude）或总高度超过 `450px` 需走独立侧边栏/浏览器预览时，读取 [host-channels.md](references/host-channels.md)。
-3. **默认零脚本极简交付（Antigravity）**：
-   - 用原生文件工具将极简自包含 HTML 写入会话 Artifact 目录（`UserFacing: true`、`RequestFeedback: false`，不写入用户工作区）；
-   - **默认不引入外部 Tailwind 脚本、不写多余交互 JS**（仅当节点较多、确实需要点击展开详情时，才加轻量原生 JS）；
-   - 回复正文插入 `<agent-embed src="file:///<artifact_abs_path>/<slug>.html"></agent-embed>`（**不设 `height` 属性**）。
+- **T3 Code**（含 L4 Code，任意提供商）用完整自包含 HTML，透明贴边、内容撑高。`html_preview` 检查画面和控制台，再用相同内容、短标题及返回的 `contentHeight` 调 `html_render`。工具参数以本次声明为准。
+- **Antigravity 应用**用内置 `generative_ui` 处理 Artifact 和 `agent-embed`，本技能负责构图。
+- **Codex Desktop**直接交给官方 Visualize。其他宿主优先原生内联。需要降级、处理尺寸或资源限制时只读[对应宿主](references/host-channels.md)。
 
----
+复杂图表、联动筛选、请求瀑布、火焰图、堆栈、日历或精细技术插图，优先按[本机 Visualize 索引](references/visualize.md)复用官方组件或范例。简单图直接画，常见流程、时序、趋势、临界点或并发演示可用[轻量组件](references/components.md)。只读相关条目，不读打包代码。路径相对本技能目录。
 
-## 核心速查规范（常规出图直接照用）
-
-### 1. 画布与 SVG 硬约束
-- `viewBox="0 0 680 H"`（`680` 固定，`H` = 最底部元素底边 y + `20`），`width="100%"`，背景透明；
-- 根 `<svg>` 带 `role="img"`，前两个子元素为 `<title>` 与 `<desc>`，紧接着 `<defs>`；
-- 每个图形显式写 `fill` / `stroke`（禁止依赖未定义 class），连线 `<path>` / `<line>` 显式写 `fill="none"`；
-- 默认扁平纯色（禁止渐变、阴影、模糊、发光），边框 `stroke-width="0.5"`～`"0.75"`，圆角 `rx="8"`～`"10"`；
-- 框内文字统一 `text-anchor="middle" dominant-baseline="central"`，字号 ≥ `11px`（主标题 `13–14px / weight 500`，副标题 `11–12px / weight 400`）；
-- **中英文防溢出框宽**：中文按 `14px/字`（14px 字号）或 `12px/字`（12px 字号），英文/数字按 `7.5px/字符` 或 `6.5px/字符` 估算，框宽 ≥ 估算字宽 + `28px` 留白；横向最多 4 节点，超出改纵向。
-
-### 2. 标准箭头 `<defs>` 样板
-```xml
-<defs>
-  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  </marker>
-</defs>
-```
-
-### 3. 高频 4 组语义色板（单图最多 2 主色系 + 灰）
-| 色系 | 用途 | 填充底色 | 边框与副字 | 主标题文字 |
-|---|---|---|---|---|
-| `teal` | 主流程、核心链路、正常节点 | `#E1F5EE` | `#0F6E56` | `#085041` |
-| `amber` | 关键落点、状态切换、注意点 | `#FAEEDA` | `#854F0B` | `#633806` |
-| `blue` | 外部系统、输入输出、存储 | `#E6F1FB` | `#185FA5` | `#0C447C` |
-| `gray` | 外层容器、中性分组、背景框 | `#F1EFE8` | `#5F5E5A` | `#444441` |
-
-### 4. Antigravity 极简内联 HTML 壳子（零外部依赖，总高 ≤ 450px）
-```html
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head><meta charset="UTF-8" /></head>
-<body style="margin:0;padding:4px 0;background:transparent;">
-  <svg viewBox="0 0 680 220" width="100%" style="display:block;height:auto;" role="img" xmlns="http://www.w3.org/2000/svg">
-    <title>图示标题</title>
-    <desc>一句话描述图示内容</desc>
-    <!-- defs 与图形 -->
-  </svg>
-</body>
-</html>
-```
-> 严禁在顶层容器使用 `h-screen`、`min-h-screen`、`100vh` 或 `height: 100%`；绝不向纯文本聊天框直接吐原始 `<svg>` XML 源码。
-
-## 图与文的配合节奏
-
-- **图前一句话**：点明这张图展示什么、重点看哪里。
-- **图内重结构**：节点标题 2–6 字，副标题简短，不把长段落塞进框里。
-- **图后抓结论**：用 2–4 句简短中文提炼核心洞察，不重复复述图上已有的字。
+交付前检查窄屏、主题对比、箭头方向和交互边界。图能说清的内容不再逐项复述，只补影响判断的结论、假设或例外。

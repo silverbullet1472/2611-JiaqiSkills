@@ -8,7 +8,7 @@
 | [finalize-project](finalize-project/SKILL.md) | 整理验证成果、归档，并处理范围内的Git提交 |
 | [handoff-session](handoff-session/SKILL.md) | 保存工作进度，准备新会话交接 |
 | [human-presentation](human-presentation/SKILL.md) | 优化汇报页面的文案、信息层级与图文关系 |
-| [inline-visual-explain](inline-visual-explain/SKILL.md) | 解释复杂概念、架构、链路与对比时生成内联 SVG/HTML 图解（适配 Antigravity、DSH、Codex、Claude 等桌面端） |
+| [inline-visual-explain](inline-visual-explain/SKILL.md) | 主动用内联图示和轻量交互解释结构、流程、趋势和方案取舍，复用当前宿主的展示能力 |
 | [wangxin-presentation](wangxin-presentation/SKILL.md) | 制作网信中心风格的HTML汇报，包含模板、素材与播放器 |
 | [work-reports](work-reports/SKILL.md) | 根据项目记录写周报，或根据周报文字汇总月报 |
 | [xhs-preflight](xhs-preflight/SKILL.md) | 发布前联合检查小红书文案、配图和视频，定位导流、隐私与事实风险，按需对照账号历史数据 |

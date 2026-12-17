@@ -1,0 +1,53 @@
+<style>
+#workers {flex:1;min-width:100px}
+#time {font-size:20px;font-weight:600}
+#tracks {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;margin:12px 0}
+.track {display:grid;gap:2px;height:18px}
+.track i {background:var(--a);border-radius:3px}
+.track:first-of-type i {background:color-mix(in srgb,currentColor 46%,transparent)}
+#scale {position:relative;display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:12px}
+#finish {position:absolute;bottom:100%;border-left:1px dashed currentColor;transform:translateX(-1px)}
+#summary {border-top:1px solid var(--line);padding-top:8px}
+</style>
+<div class="row">
+ <label for="workers">并发数　<strong id="n"></strong></label>
+ <input type="range" min="1" id="workers">
+ <output id="time" for="workers"></output>
+</div>
+<div id="tracks" role="img"></div>
+<div class="row" id="summary"><span id="model"></span><strong id="result"></strong></div>
+<script>
+const data=JSON.parse(document.getElementById('source').textContent)
+const {tasks,ms}=data
+const workers=document.getElementById('workers'), tracks=document.getElementById('tracks')
+workers.max=Math.min(tasks,8)
+workers.value=data.workers
+document.getElementById('model').textContent=tasks+' 个等长任务，每个 '+ms+' ms，忽略调度开销'
+function draw(){
+ const n=workers.valueAsNumber, rounds=Math.ceil(tasks/n), time=rounds*ms
+ document.getElementById('n').textContent=n
+ document.getElementById('time').textContent=time+' ms'
+ const result=rounds+' 轮 · 加速 '+Number((tasks/rounds).toFixed(2))+' 倍'
+ document.getElementById('result').textContent=result
+ tracks.setAttribute('aria-label','串行 '+tasks*ms+' ms，'+n+' 路并发 '+time+' ms，'+result)
+ tracks.replaceChildren()
+ for(let i=0;i<=n;i++){
+  const name=document.createElement('small'), lane=document.createElement('div')
+  name.textContent=i?'通道 '+i:'串行'
+  lane.className='track'
+  lane.style.gridTemplateColumns='repeat('+tasks+',1fr)'
+  const count=i?Math.floor((tasks-i)/n)+1:tasks
+  for(let j=0;j<count;j++) lane.append(document.createElement('i'))
+  tracks.append(name,lane)
+ }
+ const scale=document.createElement('div')
+ scale.id='scale'
+ scale.innerHTML='<span>0</span><span>'+tasks*ms+' ms</span><i id="finish"></i>'
+ tracks.append(document.createElement('span'),scale)
+ const finish=document.getElementById('finish')
+ finish.style.left=100*rounds/tasks+'%'
+ finish.style.height=(n*24+3)+'px'
+}
+workers.oninput=draw
+draw()
+</script>

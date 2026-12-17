@@ -1,0 +1,42 @@
+<style>
+#lanes {display:grid;grid-template-columns:repeat(var(--n), minmax(0,1fr));text-align:center;align-items:center}
+#lanes strong {padding:6px 3px}
+#events {position:relative;padding:2px 0 8px}
+.lane {position:absolute;height:100%;top:0;border-left:1px dashed var(--line)}
+.message {position:relative;text-align:center;margin:6px 0 10px;line-height:1.4}
+.message span {background:var(--background,Canvas);padding:0 3px}
+.shaft {height:2px;position:relative;background:var(--a);margin-top:4px}
+.return {background:none;color:var(--b);border-top:2px dashed}
+.shaft:after {content:"";position:absolute;right:0;bottom:-4px;width:8px;height:8px;border:solid var(--a);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.return:after {border-color:var(--b)}
+</style>
+<div id="lanes"></div><div id="events"></div>
+<script>
+const {actors,events}=JSON.parse(document.getElementById('source').textContent)
+const lanes=document.getElementById('lanes'), plot=document.getElementById('events')
+const center=i=>(i-.5)*100/actors.length
+lanes.style.setProperty('--n',actors.length)
+actors.forEach((name,i)=>{
+ const title=document.createElement('strong')
+ title.textContent=name
+ lanes.append(title)
+ const lane=document.createElement('div')
+ lane.className='lane'
+ lane.style.left=center(i+1)+'%'
+ plot.append(lane)
+})
+for(const [from,to,name,reply] of events){
+ const row=document.createElement('div')
+ row.className='message'
+ row.setAttribute('role','img')
+ row.setAttribute('aria-label',actors[from-1]+' → '+actors[to-1]+' '+name)
+ row.style.marginLeft=Math.min(center(from),center(to))+'%'
+ row.style.width=Math.abs(center(from)-center(to))+'%'
+ const text=document.createElement('span'), line=document.createElement('div')
+ text.textContent=name
+ line.className=reply?'shaft return':'shaft'
+ if(from>to) line.style.transform='scaleX(-1)'
+ row.append(text,line)
+ plot.append(row)
+}
+</script>

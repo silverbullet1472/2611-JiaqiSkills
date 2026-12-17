@@ -1,0 +1,63 @@
+<style>
+#plot {height:190px;overflow:hidden}
+#cursor {width:100%}
+#reading {font-weight:600}
+</style>
+<div class="row"><strong id="measure"></strong><output id="reading" for="cursor"></output></div>
+<svg id="plot" role="img"></svg>
+<input id="cursor" type="range" min="0" aria-label="查看各期读数">
+<script>
+const {title,unit,points}=JSON.parse(document.getElementById('source').textContent)
+const plot=document.getElementById('plot'), cursor=document.getElementById('cursor')
+document.getElementById('measure').textContent=title+'（'+unit+'）'
+const values=points.map(row=>row[1]).filter(v=>v!==null)
+const low=Math.min(...values), high=Math.max(...values)
+const last=points.length-1
+cursor.max=last
+cursor.value=points.findLastIndex(row=>row[1]!==null)
+const format=new Intl.NumberFormat('zh-CN',{maximumSignificantDigits:6}).format
+function mark(tag,attrs,text){
+ const el=document.createElementNS(plot.namespaceURI,tag)
+ for(const [key,value] of Object.entries(attrs)) el.setAttribute(key,value)
+ if(text!==undefined) el.textContent=text
+ plot.append(el)
+ return el
+}
+function draw(){
+ const w=plot.clientWidth
+ if(!w) return
+ plot.replaceChildren()
+ const label=(x,y,text,anchor='start')=>mark('text',{x,y,fill:'currentColor','text-anchor':anchor,'font-size':12},text)
+ const y=v=>high===low?83:16+134*((high-v)/(high-low))
+ const ticks=[...new Set([high,low])]
+ const left=Math.max(...ticks.map(v=>label(0,y(v)+4,format(v)).getComputedTextLength()))+12
+ const x=i=>left+(w-left-10)*i/last
+ for(const v of ticks) mark('line',{x1:left,x2:w-10,y1:y(v),y2:y(v),stroke:'var(--line)'})
+ if(low<0 && high>0) mark('line',{x1:left,x2:w-10,y1:y(0),y2:y(0),stroke:'currentColor','stroke-dasharray':'3 4'})
+ const start=label(left,179,points[0][0]), end=label(w-4,179,points[last][0],'end')
+ if(start.getComputedTextLength()+end.getComputedTextLength()>w-left-20){
+  start.remove(); end.remove()
+  label(left,179,'第 1 期'); label(w-4,179,'第 '+points.length+' 期','end')
+ }
+ let path='',connected=false
+ points.forEach(([,v],i)=>{
+  if(v!==null){
+   path+=(connected?'L':'M')+x(i)+','+y(v)
+   if(points.length<30 || (points[i-1]?.[1]==null && points[i+1]?.[1]==null))
+     mark('circle',{cx:x(i),cy:y(v),r:3,fill:'var(--a)'})
+  }
+  connected=v!==null
+ })
+ mark('path',{d:path,stroke:'var(--a)','stroke-width':2.5,fill:'none'})
+ const i=cursor.valueAsNumber, [period,v]=points[i]
+ mark('line',{x1:x(i),x2:x(i),y1:8,y2:158,stroke:'currentColor','stroke-dasharray':'3 4'})
+ if(v!==null) mark('circle',{cx:x(i),cy:y(v),r:6,fill:'var(--a)',stroke:'currentColor','stroke-width':1.5})
+ const reading=period+' · '+(v===null?'缺测':v+' '+unit)
+ document.getElementById('reading').textContent=reading
+ cursor.setAttribute('aria-valuetext',reading)
+ plot.setAttribute('aria-label',title+'，范围 '+low+' 至 '+high+' '+unit+'，'+reading)
+}
+cursor.oninput=draw
+new ResizeObserver(draw).observe(plot)
+draw()
+</script>

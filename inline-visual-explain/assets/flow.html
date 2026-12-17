@@ -1,0 +1,42 @@
+<style>
+#flow {display:flex;align-items:stretch;gap:8px}
+.node {flex:1;min-width:0;text-align:center}
+.node svg {max-width:144px;margin:auto}
+.node path {fill:none}
+.node small {display:block}
+.link {width:8%;align-self:flex-start;margin-top:min(6vw,38px);height:2px;background:currentColor;position:relative}
+.link:after {content:"";position:absolute;right:0;top:-4px;width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+@media(max-width:590px){
+ #flow {display:grid;grid-template-columns:1fr;gap:2px}
+ .node {display:grid;grid-template-columns:106px minmax(0,1fr);align-items:center;text-align:left;gap:16px}
+ .link {margin:8px 0 8px 44px;transform:rotate(90deg);width:18px}
+}
+</style>
+<div id="flow" role="list"></div>
+<script>
+const rows = JSON.parse(document.getElementById('source').textContent)
+const flow = document.getElementById('flow')
+const drawings = {
+ client:'<rect x="12" y="9" width="104" height="62" rx="6"/><path d="M12 24H116 M22 17h5m5 0h5 M24 37h50M24 47h78"/><path class="key" d="M73 59h28"/>',
+ service:'<rect x="16" y="10" width="96" height="60" rx="9"/><path d="M30 40h22l17-16h26M52 40l17 16h26"/><circle cx="31" cy="40" r="6"/><circle cx="95" cy="24" r="6"/><circle class="key" cx="95" cy="56" r="6"/>',
+ queue:'<path d="M10 18h108M10 62h108"/><rect x="16" y="25" width="25" height="30" rx="4"/><rect x="51" y="25" width="25" height="30" rx="4"/><rect class="key" x="86" y="25" width="25" height="30" rx="4"/>',
+ worker:'<path d="M13 40h19V16h23M32 40h23M32 40v24h23"/><rect x="55" y="7" width="54" height="18" rx="5"/><rect class="key" x="55" y="31" width="54" height="18" rx="5"/><rect x="55" y="55" width="54" height="18" rx="5"/>',
+ store:'<path d="M20 17v44a44 11 0 0 0 88 0V17M20 38a44 11 0 0 0 88 0"/><ellipse class="key" cx="64" cy="17" rx="44" ry="11"/>'
+}
+rows.forEach(([type,name,detail],i)=>{
+ if(i){
+   const link=document.createElement('div')
+   link.className='link'
+   flow.append(link)
+ }
+ const el=document.createElement('div')
+ el.className='node'
+ el.setAttribute('role','listitem')
+ el.innerHTML='<svg viewBox="0 0 128 80" aria-hidden="true" stroke="currentColor" fill="var(--soft)" stroke-width="1.7">'+drawings[type]+'</svg><div><strong></strong><small></small></div>'
+ el.querySelector('.key').setAttribute('stroke','var(--a)')
+ el.querySelector('.key').setAttribute('stroke-width','4')
+ el.querySelector('strong').textContent=name
+ el.querySelector('small').textContent=detail
+ flow.append(el)
+})
+</script>

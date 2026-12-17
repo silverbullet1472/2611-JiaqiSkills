@@ -1,0 +1,22 @@
+body {
+  margin: 0;
+  font: 14px/1.55 "Microsoft YaHei", "PingFang SC", var(--font-sans, system-ui), sans-serif;
+  color: var(--foreground, CanvasText);
+  --line: var(--border, color-mix(in srgb, currentColor 22%, transparent));
+  --a: var(--chart-1, #1469ad);
+  --b: var(--chart-2, #b25717);
+  --soft: color-mix(in srgb, var(--a) 12%, transparent);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+* {box-sizing:border-box}
+svg {display:block; width:100%; overflow:visible}
+small {font-size:12px}
+strong {font-weight:600}
+.row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+input {min-width:0;max-width:100%;accent-color:var(--a)}
+input[type=range] {margin:0; height:32px}
+@media (pointer:coarse) { input[type=range] {height:44px} }
+@media (prefers-color-scheme:dark) {
+  body {--a:var(--chart-1,#7ac6ff);--b:var(--chart-2,#ffb270)}
+}

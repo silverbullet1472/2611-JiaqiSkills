@@ -1,0 +1,2 @@
+# Visualize 按原始字节校验 SHA-256，检出时保留官方模块的换行符。
+/inline-visual-explain/local/visualize/assets/*.js -text

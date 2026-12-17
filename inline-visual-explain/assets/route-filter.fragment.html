@@ -1,0 +1,26 @@
+<div class="viz-row" style="justify-content:space-between;margin-bottom:12px">
+  <strong>工单流向 · 示例</strong>
+  <dash-tabs id="scope" aria-label="工单来源"></dash-tabs>
+</div>
+<div id="chart"></div>
+<script type="module">
+import * as Plot from "visualize:plot"
+import "visualize:controls"
+const tabs = document.getElementById("scope")
+tabs.items = [{label:"全部",value:"all"},{label:"新建",value:"新建"},{label:"结转",value:"结转"}]
+tabs.value = "all"
+const data = [
+ {from:"新建",via:"技术组",to:"已解决",value:12},
+ {from:"新建",via:"技术组",to:"待跟进",value:4},
+ {from:"新建",via:"服务组",to:"已解决",value:8},
+ {from:"结转",via:"技术组",to:"待跟进",value:5},
+ {from:"结转",via:"服务组",to:"已解决",value:2},
+ {from:"结转",via:"服务组",to:"待跟进",value:3}
+]
+function options(){
+ const rows = data.filter(d => tabs.value==="all" || d.from===tabs.value)
+ return {height:238,marks:[Plot.sankey(rows,{stages:["from","via","to"],linkStyle:"ribbon"})]}
+}
+const view=Plot.mount(document.getElementById("chart"),options())
+tabs.addEventListener("change",()=>view.update(options()))
+</script>

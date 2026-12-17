@@ -1,69 +1,28 @@
-# 宿主渲染通道适配（Host Channels）
+# 宿主通道
 
-按当前运行的桌面端宿主选择正确的交付通道。**通用底线：绝对不要在纯文本聊天界面直接输出大段 `<svg>...</svg>` XML 源码；除 Antigravity 白名单外，离线 HTML 不得依赖外部 CDN。**
+先看当前工具清单和宿主指令。T3 通过 Codex 或 Antigravity 调模型时，仍走 T3。没有某种工具就换可用表达，不输出无法解析的专用标记。
 
----
+## T3 Code / L4 Code
 
-## 1. Antigravity Desktop（第一优先：原生内联）
+- 使用当前会话暴露的 `html_preview` 和 `html_render`，包括带 MCP 前缀的同名工具。传 `html` 或 `path` 其一。后者是执行端完整文档的绝对路径，不能传 HTML 片段、网址或项目服务器。CSS、脚本直接内嵌。普通对话可用临时文件。
+- 先预览。常规宽度 728，复杂图再测约 360–390 和另一主题。看 PNG、`contentHeight` 和控制台。修正后重新预览最终版本。示例参数 `{"path":"C:/…/flow.html","width":728,"appearance":"light"}`。若首次预览失败，先看错误，排除缺少浏览器或资源受限。
+- 同一份文档提交一次，例如 `{"path":"C:/…/flow.html","title":"请求返回时机","height":224}`，将 224 换成预览实测高度。当前入参范围 80–2000，过短取下限，超长先精简。手机超高会滚动，留意换行增高。只有成功调用 render 才算展示。
+- 根、body 和最外层透明，无整页外框、横幅或左右内边距。保留宿主 html 默认 8px 边距。禁止顶层 vh 或 100% 高度。图表绘图区可用固定像素高度，宽度流动，表格必要时局部横滚。内部有底色的面板用 16px 内边距和 `var(--radius)`。
+- 读取 `--foreground`、`--background`、`--muted-foreground`、`--border`、`--chart-1` 至 `--chart-6` 等主题变量。公开 CDN 也可能受网络限制，预览不能访问本地网络。只在允许时引用本地图片，否则内嵌必要的 data URI。不要写入敏感原始数据。
+- [官方说明](https://t3.codes/docs/html-renders)区分 HTML 回复与 MCP Apps。无需启动服务器、发布站点或调用浏览器面板。
 
-Antigravity 支持通过 Artifact + `<agent-embed>` 在对话流中直接渲染交互式 HTML/SVG。
+## Antigravity 应用
 
-### 场景 A：紧凑单图或轻量交互图（总高度 ≤ 450px，默认首选）
-1. 使用原生文件写入工具（不要用 shell/Python，以免丢失 `ArtifactMetadata`）将完整 HTML 写入当前会话的 Artifact 目录（例如 `<Artifact Directory Path>/<slug>.html`），不要写入用户工作区。
-2. `ArtifactMetadata` 设置为：`UserFacing: true`、`RequestFeedback: false`、简要中文 `Summary`。
-3. HTML 约束：
-   - **默认优先使用极简纯内联 CSS + SVG（零外部脚本）**，以获得最快生成与毫秒级渲染；仅在需要复杂交互排版时，才在 `<head>` 按需引入白名单 Tailwind：`<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>`；
-   - 保持无外层大卡片（`margin:0;padding:4px 0;background:transparent;` 或 `<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">`），自然融入聊天流；
-   - 严禁在顶层容器使用 `h-screen`、`min-h-screen`、`100vh` 或 `height: 100%`（会导致 iframe 高度塌陷）；
-   - HTML 控件文字与边框优先使用语义变量：`--foreground`、`--muted-foreground`、`--card`、`--card-border`、`--primary`，不要声明 `:root` 颜色回退；
-   - 控制总高度在 `450px` 以内，避免嵌入框内出现滚动条。
-4. 在聊天回复正文中插入内联标签（**不要设置 `height` 属性**）：
-   ```html
-   <agent-embed src="file:///<artifact_abs_path>/<slug>.html"></agent-embed>
-   ```
+以当前内置 `generative_ui` 为准。单一目的、一行紧凑控件，按手机宽度把总高控制在 450px 内（窄屏上限 450、宽屏 800）。更大或多视图交给独立侧栏 Artifact，给链接，省去 embed。
 
-### 场景 B：超大图或多图长篇图解（总高度 > 450px）
-- 改走**独立侧边栏 Artifact**：不插入 `<agent-embed>`，在 `<body>` 使用 `bg-[var(--background)]` 实底页面布局，在回复中提供文件链接让用户在侧边栏查看。
+- 用原生文件工具在会话 Artifact 目录创建完整 HTML，`ArtifactMetadata` 中设置 `UserFacing: true` 和 `RequestFeedback: false`。不要用脚本代写最终文件。按官方模板使用白名单 gstatic Tailwind，其余样式与脚本内嵌，无外部 CDN。
+- 透明零边距，无外框、嵌套滚动、视口高度或顶层百分比高度。文字含 SVG 至少 12px。沿用宿主语义色与 `--chart-*`，不在 `:root` 声明回退色，不引用编辑器内部变量。Canvas 在 `themechange` 时重新取色重绘，保留选择。
+- 正文插入 `<agent-embed src="file:///C:/…/flow.html"></agent-embed>`，替换为实际文件 URI，省略 height。本地位图用适当分辨率的 data URI 内嵌，另附高清原图链接。
 
----
+## 其他宿主
 
-## 2. Claude Desktop / claude.ai / Claude Code
+有官方内联组件先用它。Codex Desktop 的 Visualize 由官方技能处理片段、主题、引用和状态。其他宿主只有在[本机打包](visualize.md)且支持内嵌 ES 模块时才直接用 `Plot.mount` 和 `viz-*`。通用 HTML 不依赖 `window.openai`、专用 CDN 或宿主自动绑定事件。
 
-- **桌面端 / 网页端（具备内联 Widget / Artifact 通道）**：
-  - 优先调用宿主原生的可视化交付工具（如 `show_widget` / Artifacts），输出符合 [design-guide.md](design-guide.md) 的 SVG 或 HTML 片段，直接内联呈现在对话中。
-- **Claude Code（无内联 Widget 渲染的 CLI 环境）**：
-  - 按下方「通用离线 HTML 预览方案」落盘并用默认方式打开，或极轻量场景降级为 Mermaid。
-
----
-
-## 3. Codex Desktop
-
-Codex Desktop 当前没有类似 `<agent-embed>` 的通用 HTML 内联嵌入标签，不要假设 `<agent-embed>` 或裸 `<svg>` 会在聊天流中渲染。
-
-1. **首选方案（零依赖自包含 HTML + 浏览器预览）**：
-   - 生成完整的离线 `.html` 文件（`<!DOCTYPE html>` + 内联 `<style>` + `@media (prefers-color-scheme: dark)` 自适应 + 内联 `<svg>` + 可选原生 JS 交互，**零外部 CDN**，确保 `file://` 断网可开）；
-   - 默认写入系统临时目录（Windows：`%TEMP%\inline-visual-explain\<slug>.html`；macOS/Linux：`/tmp/inline-visual-explain/<slug>.html`），避免污染用户的 Git 工作区（仅当用户明确指定路径时写入工作区）；
-   - 通过宿主内置浏览器打开该文件进行预览，聊天回复中用 1–2 句话给出核心结论并附上可点击的文件链接。
-2. **轻量降级方案**：
-   - 若用户只需要快速扫一眼简单线性流程且当前不便打开浏览器，可降级输出简洁 `mermaid` 代码块（并注意控制节点字数）。
-
----
-
-## 4. DSH Desktop
-
-DSH 桌面端已实测确认两项前端限制：**无内置 Mermaid 渲染器**；聊天流内的 Markdown 图片受 `max-width: min(100%, 640px); max-height: 360px` 限制（点击图片可进内置大图预览，上限 `1600px`）。
-
-1. **首选方案（扁宽横图直接内联 + 点击放大）**：
-   - **优先直接生成单个 `.svg` 文件**（不要先写 HTML 再调无头浏览器截 PNG，省去截图延迟且放大不失真）；
-   - 画布采用**扁宽比例**（宽高比 ≥ `16:9`，如 `viewBox="0 0 680 260"`～`"0 0 680 340"`），确保在聊天区 `640×360` 框内吃满 640px 宽度，避免正方形/竖长图被 `max-height: 360px` 过度缩小；复杂主题拆成 2 张扁宽横图而非拼成一张高图；
-   - 文件优先写入系统临时目录（若被 DSH `api/file` 鉴权拦截，再写入工作区未跟踪临时目录并提醒不要提交），在聊天中直接用 Markdown 图片语法 `![标题](绝对路径)` 展示，用户需要看细节时直接点击放大。
-2. **补充手段**：
-   - 纯多维度对比或状态表场景，可使用 ≥ 4 列 Markdown 表格（触发 `.md-table-wide` 越界铺满会话区，且零磁盘文件）；
-   - 仅当用户明确需要带点击交互的大页面时，才改写离线 `.html` 走右侧栏预览；
-   - **禁止**在 DSH 聊天框输出 Mermaid 代码块（前端不渲染）或裸 `<svg>` XML 源码。
-
----
-
-## 5. 其他桌面端 Agent
-
-先判别当前宿主是否原生支持内联 HTML/SVG 渲染：支持则走原生内联通道；不确定或仅支持纯文本/Markdown 时，默认写入系统临时目录的零外部依赖离线 `.html` 并用浏览器预览，或在宿主支持 Mermaid 时做轻量降级，**绝不裸吐 `<svg>` XML**。
+- 支持图片时可直接内联独立 SVG 或 PNG。DSH 已知版本按约 640×360 缩略，优先扁宽 SVG 加 Markdown 图片路径，复杂图拆开，默认不依赖 Mermaid。
+- 确认渲染 Mermaid 才用它表达简单关系。纯文本端用短表、箭头或一句话直接给结论，不倾倒源码。
+- 交互有实质帮助且宿主可访问文件时，用离线单文件 HTML 并附可打开的链接。优先会话输出目录，避免污染项目。只给链接时明确它是文件。
