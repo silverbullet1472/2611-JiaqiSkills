@@ -91,7 +91,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcS
 
 ## 个人全局工作约定
 
-[共用规则参考稿](global-config/AGENTS.reference.md) 仅供维护时查阅，避免以项目指令加载。各工具通过文件符号链接读取各自的专用文件。修改共用偏好时，手动更新受影响的版本。Codex 的工程、验证、交付和子代理协作约定只在 Codex 版本维护。
+[共用规则参考稿](global-config/AGENTS.reference.md) 仅供维护时查阅，避免以项目指令加载。各工具通过文件符号链接读取各自的专用文件。修改共用偏好时，分别更新受影响的版本，保留各客户端的展示方式和专用约定。链接修复脚本只维护入口，技能同步脚本只分发技能副本，两者都不会根据模型改写规则。Codex 的工程、验证、交付和子代理协作约定只在 Codex 版本维护。
 
 | 仓库中的版本 | 默认目标 | 内容 |
 | --- | --- | --- |
@@ -99,10 +99,10 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcS
 | [AGENTS.codex.md](global-config/AGENTS.codex.md) | `~/AppData/Local/T3CodeDIY/CodexHome/AGENTS.md` | T3 Code 的 Codex 入口，共用同一份规则 |
 | [CLAUDE.md](global-config/CLAUDE.md) | `~/.claude/CLAUDE.md` | 共用规则和项目 `AGENTS.md` 读写偏好 |
 | [AGENTS.dsh.md](global-config/AGENTS.dsh.md) | `~/.dsh/AGENTS.md` | 共用规则 |
-| [AGENTS.antigravity.md](global-config/AGENTS.antigravity.md) | `~/.gemini/config/AGENTS.md` | 思维框架、客观立场与反迎合、语言与表达、每次回复称呼、提交标识、模式协作与升级提醒 |
+| [AGENTS.antigravity.md](global-config/AGENTS.antigravity.md) | `~/.gemini/config/AGENTS.md` | 思维框架、客观立场与反迎合、语言与表达、提交标识、模式协作与升级提醒 |
 | [MEMORY.workbuddy.md](global-config/MEMORY.workbuddy.md) | `~/.workbuddy/user-<用户ID>-personal/MEMORY.md` | 共用规则和 WorkBuddy 提交标识 |
-| [AGENTS.opencode.md](global-config/AGENTS.opencode.md) | `~/.config/opencode/AGENTS.md` | 原有语言和项目规则偏好、对话图示 |
-| [AGENTS.t3-antigravity.md](global-config/AGENTS.t3-antigravity.md) | `~/AppData/Local/T3CodeDIY/Data/userdata/providers/antigravity/<配置ID>/AGENTS.md` | T3 的 Antigravity 提供商专用图示偏好 |
+| [AGENTS.opencode.md](global-config/AGENTS.opencode.md) | `~/.config/opencode/AGENTS.md` | 语言和项目规则偏好、思维框架、对话图示 |
+| [AGENTS.t3-antigravity.md](global-config/AGENTS.t3-antigravity.md) | `~/AppData/Local/T3CodeDIY/Data/userdata/providers/antigravity/<配置ID>/AGENTS.md` | 思维框架和 T3 专用图示偏好 |
 
 在仓库根目录用 PowerShell 7 运行[全局链接脚本](scripts/Repair-GlobalRuleLinks.ps1)。默认只读检查上述入口的目标和 RedirectionGuard 下的可读性。修复时使用当前用户的管理员 PowerShell 7。
 
