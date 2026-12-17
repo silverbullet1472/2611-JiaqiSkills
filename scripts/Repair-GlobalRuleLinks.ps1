@@ -17,7 +17,7 @@ if ($PreviousRepositoryPath) {
 
 $entries = [ordered]@{
     '.codex\AGENTS.md' = 'AGENTS.codex.md'
-    'AppData\Local\T3CodeDIY\CodexHome\AGENTS.md' = 'AGENTS.codex.md'
+    'AppData\Local\L4 Code\CodexHome\AGENTS.md' = 'AGENTS.codex.md'
     '.claude\CLAUDE.md' = 'CLAUDE.md'
     '.dsh\AGENTS.md' = 'AGENTS.dsh.md'
     '.gemini\config\AGENTS.md' = 'AGENTS.antigravity.md'
@@ -47,7 +47,7 @@ function Add-ProfileEntry($Base, $Pattern, $Selected, $File, $Source) {
     if ($profiles.Count) { $entries["$Base\$($profiles[0].Name)\$File"] = $Source }
 }
 Add-ProfileEntry '.workbuddy' 'user-*-personal' $WorkBuddyProfile 'MEMORY.md' 'MEMORY.workbuddy.md'
-Add-ProfileEntry 'AppData\Local\T3CodeDIY\Data\userdata\providers\antigravity' '*' $AntigravityProfile 'AGENTS.md' 'AGENTS.t3-antigravity.md'
+Add-ProfileEntry 'AppData\Local\L4 Code\Data\userdata\providers\antigravity' '*' $AntigravityProfile 'AGENTS.md' 'AGENTS.t3-antigravity.md'
 
 # 只接受已知的文件符号链接，允许显式指定旧仓库中的同名文件。
 Assert-PlainDirectory $rules
