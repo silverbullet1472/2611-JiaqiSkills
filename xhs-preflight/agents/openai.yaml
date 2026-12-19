@@ -1,4 +1,4 @@
 interface:
   display_name: "小红书发布前审查"
-  short_description: "核对小红书笔记、配图和视频里的导流风险、实测依据与隐私，给出最小修改建议"
-  default_prompt: "请用 $xhs-preflight 检查这篇小红书笔记和配图，标出具体位置，只建议必要的修改。"
+  short_description: "只检查小红书图文和视频的合规与限流风险，定位导流、营销、披露和隐私问题"
+  default_prompt: "请用 $xhs-preflight 只检查这篇小红书笔记和配图的合规与限流风险，标出具体位置，只建议必要的修改。"

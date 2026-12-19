@@ -11,7 +11,7 @@
 | [inline-visual-explain](inline-visual-explain/SKILL.md) | 主动用内联图示和轻量交互解释结构、流程、趋势和方案取舍，复用当前宿主的展示能力 |
 | [wangxin-presentation](wangxin-presentation/SKILL.md) | 制作网信中心风格的HTML汇报，包含模板、素材与播放器 |
 | [work-reports](work-reports/SKILL.md) | 根据项目记录写周报，或根据周报文字汇总月报 |
-| [xhs-preflight](xhs-preflight/SKILL.md) | 发布前联合检查小红书文案、配图和视频，定位导流、隐私与事实风险，按需对照账号历史数据 |
+| [xhs-preflight](xhs-preflight/SKILL.md) | 只检查小红书图文和视频的合规与限流风险，按需对照账号历史数据排查低曝光 |
 | [xhs-research](xhs-research/SKILL.md) | 搜索并对照同题笔记与发布时间（周几和时段），只有主题也能选切口和试发窗口，有初稿时给优化建议，报告与样本合在一份离线 HTML 中 |
 | [xhs-topic-judge](xhs-topic-judge/SKILL.md) | 判断小红书选题是否值得发，根据现有素材建议打磨、换角度或合并 |
 
