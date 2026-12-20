@@ -220,32 +220,61 @@ def resolve_publish(note, key, collected_dt, tz):
     return dict(precision="missing", slot=None, pub_date=None, pub_dt=None, pub="")
 
 
+def parse_collected_at(raw, tz, field_name):
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None
+    kind, _, dt = parse_iso(raw, tz, field_name)
+    return dt if kind == "exact" else None
+
+
+def row_richness(row):
+    prec_rank = 2 if row["_precision"] in ("exact", "relative") else (1 if row["_precision"] == "date" else 0)
+    return (
+        row["score"] is not None,
+        prec_rank,
+        bool(row.get("body") or row["video"]),
+        row.get("tags") is not None,
+        bool(row["cover"]),
+    )
+
+
+def should_replace(existing, candidate):
+    old_r, new_r = row_richness(existing), row_richness(candidate)
+    if new_r != old_r:
+        return new_r > old_r
+    old_c, new_c = existing["_collected_dt"], candidate["_collected_dt"]
+    return new_c is not None and (old_c is None or new_c > old_c)
+
+
 def select(data):
     size = data.get("size", 30)
     metric = data.get("metric", "weighted")
     if type(size) is not int or size < 1 or metric not in ("weighted", "likes"):
         raise ValueError("size 应为正整数，metric 只支持 weighted 或 likes")
     tz, tz_label = parse_tz(data.get("tz"))
-    collected_dt = None
-    if data.get("collected_at") is not None and str(data.get("collected_at")).strip():
-        kind, _, collected_dt = parse_iso(data["collected_at"], tz, "collected_at")
-        if kind != "exact":
-            collected_dt = None
+    default_collected_dt = parse_collected_at(data.get("collected_at"), tz, "collected_at")
 
     unique = {}
     for note in data["notes"]:
         key = note["id"].strip()
-        if not key or key in unique:
+        if not key:
             continue
-        pub_info = resolve_publish(note, key, collected_dt, tz)
+        raw_collected = note.get("collected_at")
+        has_note_collected = raw_collected is not None and (not isinstance(raw_collected, str) or raw_collected.strip())
+        note_collected_dt = (
+            parse_collected_at(raw_collected, tz, f"{key} 的 collected_at")
+            if has_note_collected
+            else default_collected_dt
+        )
+        pub_info = resolve_publish(note, key, note_collected_dt, tz)
         age = number(note.get("days"))
-        if age is None and pub_info["pub_dt"] is not None and collected_dt is not None:
-            diff_sec = (collected_dt - pub_info["pub_dt"]).total_seconds()
+        if age is None and pub_info["pub_dt"] is not None and note_collected_dt is not None:
+            diff_sec = (note_collected_dt - pub_info["pub_dt"]).total_seconds()
             if diff_sec < -300:
                 raise ValueError(f"{key} 的 published_at 晚于 collected_at")
             age = round(max(0.0, diff_sec) / 86400, 4)
-        elif age is not None and pub_info["pub_dt"] is not None and collected_dt is not None:
-            derived = (collected_dt - pub_info["pub_dt"]).total_seconds() / 86400
+        elif age is not None and pub_info["pub_dt"] is not None and note_collected_dt is not None:
+            derived = (note_collected_dt - pub_info["pub_dt"]).total_seconds() / 86400
             if derived >= 0 and abs(age - derived) >= 1.5:
                 print(
                     f"提示：{key} 的 days={age} 与 published_at 间隔 {derived:.1f} 天差异较大，"
@@ -263,6 +292,7 @@ def select(data):
             id=key, days=age, stats=stats, score=score, video=bool(note.get("video")),
             pub=pub_info["pub"], weekday=weekday, slot=pub_info["slot"] or "",
             _precision=pub_info["precision"], _pub_date=pub_info["pub_date"],
+            _collected_dt=note_collected_dt,
         )
         for field in ("author", "date", "cover"):
             row[field] = note.get(field) or ""
@@ -272,7 +302,8 @@ def select(data):
             if tags is not None and (not isinstance(tags, list) or not all(isinstance(t, str) for t in tags)):
                 raise ValueError(f"{key} 的 tags 应为字符串数组，未采集时省略")
             row.update(body=note.get("body"), comments=note.get("comments"), tags=tags)
-        unique[key] = row
+        if key not in unique or should_replace(unique[key], row):
+            unique[key] = row
     if not unique:
         raise ValueError("没有带笔记 ID 的样本")
     ranked = sorted((n for n in unique.values() if n["score"] is not None),
