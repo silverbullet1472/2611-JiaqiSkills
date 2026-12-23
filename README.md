@@ -5,6 +5,7 @@
 | Skill | 用途 |
 |---|---|
 | [ai-native-project](ai-native-project/SKILL.md) | 初始化或维护AI项目目录、工作约定与状态记录 |
+| [browser-research](browser-research/SKILL.md) | 在淘宝、天猫、京东做只读调研，默认串行浏览，遇到验证或访问限制时暂停并交给用户处理 |
 | [finalize-project](finalize-project/SKILL.md) | 整理验证成果、归档，并处理范围内的Git提交 |
 | [handoff-session](handoff-session/SKILL.md) | 保存工作进度，准备新会话交接 |
 | [human-presentation](human-presentation/SKILL.md) | 优化汇报页面的文案、信息层级与图文关系 |
