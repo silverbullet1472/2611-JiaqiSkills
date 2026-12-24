@@ -188,7 +188,7 @@ function card(parent,r){
   const info = add(item,'div')
   const score = r.score == null?'未计分':data.label+' '+r.score.toFixed(2)
   add(info,'div',r.ref+'　'+score+(r.days!=null && r.days<1?'　新帖':''),'score')
-  add(info,'h3',r.title||'无标题')
+  add(info,'h3',(r.video?'视频 · ':'')+(r.title||'无标题'))
   const rawWhen = r.date || (r.days!=null?r.days+' 天前':'')
   const when = r.pub
     ? (r.date && r.date.includes('编辑') ? '发于 '+r.pub+'（'+r.date+'）' : (r.slot ? '发于 '+r.pub : r.pub))
@@ -202,10 +202,15 @@ function card(parent,r){
     if(r.body) add(d,'p',r.body)
     if(r.comments) add(d,'p','读者反馈　'+r.comments,'meta')
   }
-  const a = add(info,'a','原笔记')
-  a.href = 'https://www.xiaohongshu.com/explore/'+encodeURIComponent(r.id)
-  a.target = '_blank'
-  a.rel = 'noopener noreferrer'
+  if(r.note_url){
+    const a = add(info,'a','原笔记')
+    a.href = r.note_url
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+  }else{
+    const query = [r.author,r.title].filter(Boolean).join(' ')
+    add(info,'small',query?'站内搜索：'+query:'未取得原链接和搜索信息')
+  }
   return item
 }
 for(const c of data.columns){

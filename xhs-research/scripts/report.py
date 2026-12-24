@@ -9,6 +9,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from statistics import median
+from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 WEEKDAYS = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
@@ -246,6 +247,23 @@ def should_replace(existing, candidate):
     return new_c is not None and (old_c is None or new_c > old_c)
 
 
+def note_url(note):
+    """手工样本也只允许指向同一篇小红书笔记，校验后保留原串。"""
+    url = note.get("note_url")
+    if not isinstance(url, str) or re.search(r"[\s\x00-\x1f]", url):
+        return ""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return ""
+    if parts.scheme != "https" or parts.netloc not in ("www.xiaohongshu.com", "xiaohongshu.com"):
+        return ""
+    match = re.fullmatch(r"/(?:explore|search_result|discovery/item)/([0-9a-fA-F]{24})/?", parts.path)
+    if not match or match[1] != note["id"]:
+        return ""
+    return url if parse_qs(parts.query).get("xsec_token", [""])[0].strip() else ""
+
+
 def select(data):
     size = data.get("size", 30)
     metric = data.get("metric", "weighted")
@@ -296,14 +314,19 @@ def select(data):
         )
         for field in ("author", "date", "cover"):
             row[field] = note.get(field) or ""
-        row["title"] = "视频首图" if row["video"] else note.get("title") or ""
+        row["title"] = note.get("title") or ""
+        row["note_url"] = note_url(note)
         if not row["video"]:
             tags = note.get("tags")
             if tags is not None and (not isinstance(tags, list) or not all(isinstance(t, str) for t in tags)):
                 raise ValueError(f"{key} 的 tags 应为字符串数组，未采集时省略")
             row.update(body=note.get("body"), comments=note.get("comments"), tags=tags)
-        if key not in unique or should_replace(unique[key], row):
-            unique[key] = row
+        previous = unique.get(key)
+        if previous:
+            if not should_replace(previous, row):
+                row, previous = previous, row
+            row["note_url"] = row["note_url"] or previous["note_url"]
+        unique[key] = row
     if not unique:
         raise ValueError("没有带笔记 ID 的样本")
     ranked = sorted((n for n in unique.values() if n["score"] is not None),

@@ -234,6 +234,10 @@ def merge_raw_record(old, new):
         for k in ("cover_url", "cover", "comments", "published_at"):
             if not merged.get(k) and new.get(k):
                 merged[k] = new[k]
+    # 内容更完整的快照未必带有详情链接，续采时独立保留可用链接。
+    link = report.note_url(new) or report.note_url(old)
+    if link:
+        merged["note_url"] = link
     return merged
 
 
@@ -479,6 +483,8 @@ def build_clean_sample(out_dir, raw_map, topic=None, scope=None, tz=None, size=N
                 report.number(v) for v in (r.get("stats") if isinstance(r.get("stats"), list) and len(r.get("stats")) == 3 else [None, None, None])
             ],
         }
+        if link := report.note_url(r):
+            item["note_url"] = link
         if r.get("collected_at"):
             item["collected_at"] = str(r["collected_at"])
         if r.get("published_at"):

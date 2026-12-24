@@ -1,6 +1,6 @@
 /* xhs-research 只读页面助手（严禁包含任何点击、翻页、导航或网络请求） */
 (() => {
-  const VERSION = "2.0.0";
+  const VERSION = "2.1.0";
   const prev = window.__xhs && typeof window.__xhs === "object" ? window.__xhs : {};
 
   const state = {
@@ -497,7 +497,7 @@
       if (blk.blocked) {
         return { ok: false, blocked: true, circuitBreak: true, reason: blk.reason, url: blk.url };
       }
-      const m = location.href.match(/\/explore\/([a-f0-9]{24})/i);
+      const m = location.pathname.match(/^\/(?:explore|search_result|discovery\/item)\/([a-f0-9]{24})\/?$/i);
       const curId = m ? m[1] : null;
       const idOk = !expectedId || curId === expectedId;
       if (curId && idOk) {
@@ -612,6 +612,8 @@
       image_count: imgList.length || null,
       collected_at: collectedAt,
     };
+    const page = new URL(location.href);
+    if (page.searchParams.get("xsec_token")?.trim()) rec.note_url = location.href;
     if (!video) {
       const rawBody = cleanText(note?.desc || domDesc)
         .replace(/#[^#\n]+\[话题\]#/g, "")
