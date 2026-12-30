@@ -1,5 +1,7 @@
 # 制作接口
 
+> 仅供旧项目调用 `scripts/render_deck.py` 时使用。新汇报按 [网信中心专版入口](../SKILL.md) 制作。
+
 `scripts/render_deck.py`只使用Python 3.12标准库。输入是本机可信JSON，正文允许HTML；它不是面向互联网用户输入的渲染服务。资源路径相对输入JSON所在目录。输出为图片内嵌的单文件HTML。
 
 ```json

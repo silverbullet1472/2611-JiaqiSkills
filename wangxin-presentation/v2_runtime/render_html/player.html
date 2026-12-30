@@ -1,0 +1,452 @@
+<style id="v2-deck-player-css">
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%; margin: 0; padding: 0;
+  background: #0B0D11; color: #F1F5F9;
+  font-family: var(--font-sans); overflow: hidden;
+  user-select: none;
+}
+
+/* ── 主放映舞台 ── */
+.deck-app {
+  position: relative; width: 100vw; height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background: #0B0D11;
+}
+.deck-frame {
+  position: relative; width: 1280px; height: 720px; overflow: hidden;
+  background: #FFFFFF; box-shadow: 0 24px 72px rgba(0,0,0,.68);
+  cursor: pointer;
+}
+.deck-stage-inner { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: top left; }
+.deck-slide-host { width: 1280px; height: 720px; position: relative; overflow: hidden; pointer-events: none; }
+
+/* ── 双端共用原生 SVG 矢量标注与激光笔叠层（脱离 transform:scale，按物理分辨率 4K/5K 原生锐利渲染） ── */
+.ink-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  pointer-events: none; z-index: 40; touch-action: none;
+}
+.laser-dot {
+  position: absolute; width: clamp(12px, 1.35vw, 22px); height: clamp(12px, 1.35vw, 22px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%; background: rgba(235, 35, 45, 0.94);
+  box-shadow: 0 0 0 4px rgba(235, 35, 45, 0.24), 0 0 14px rgba(235, 35, 45, 0.82);
+  pointer-events: none; z-index: 45; display: none;
+}
+body.tool-draw .ink-canvas { pointer-events: all; cursor: crosshair; }
+body.tool-draw .deck-frame, body.tool-draw .pr-slide-scale { cursor: crosshair; }
+body.tool-laser .deck-frame, body.tool-laser .pr-slide-scale { cursor: none; }
+
+/* ── 主放映屏底部极细可点击进度条 ── */
+.deck-progress {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 5px;
+  background: rgba(255,255,255,0.08); z-index: 55; cursor: pointer;
+  transition: height .14s ease, background .14s ease;
+}
+.deck-progress:hover { height: 9px; background: rgba(255,255,255,0.16); }
+.deck-progress-fill {
+  height: 100%; width: 0%; background: var(--brand-primary);
+  transition: width .16s ease; pointer-events: none;
+}
+
+/* ── 主放映屏底部悬浮控制栏（静默自动隐藏） ── */
+.hud {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 5px; padding: 6px 10px;
+  background: rgba(18, 20, 26, 0.92); border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 999px; z-index: 60; opacity: 0; transition: opacity .18s ease;
+  pointer-events: none; max-width: calc(100vw - 24px);
+}
+body.hud-show .hud, .hud:hover, body.tool-draw .hud, body.tool-laser .hud { opacity: 1; pointer-events: auto; }
+.hud-btn {
+  background: transparent; border: 1px solid transparent; color: #D8DFEB;
+  font: 400 12px/1 var(--font-sans); padding: 6px 9px; border-radius: 999px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+}
+.hud-btn:hover { background: rgba(255,255,255,0.12); color: #FFFFFF; }
+.hud-btn.active { background: var(--brand-primary); color: #FFFFFF; font-weight: 700; }
+.hud-btn:disabled { opacity: 0.36; cursor: default; pointer-events: none; }
+.hud-sep { width: 1px; height: 14px; background: rgba(255,255,255,0.16); flex-shrink: 0; }
+.hud-pg-btn {
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+  color: #FFFFFF; font: 700 12px/1 var(--font-mono); padding: 5px 9px; border-radius: 999px;
+  cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.hud-pg-btn:hover { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.28); }
+.pg-jump-input {
+  width: 56px; padding: 3px 6px; border-radius: 5px;
+  background: #0F1218; border: 1px solid var(--brand-primary); color: #FFFFFF;
+  font: 700 12px/1.2 var(--font-mono); text-align: center; outline: none;
+  user-select: text;
+}
+
+/* ── 标注调色点 ── */
+.color-group { display: inline-flex; align-items: center; gap: 5px; padding: 0 3px; }
+.color-group.hidden { display: none; }
+.color-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.45); cursor: pointer;
+  transition: transform .12s ease, border-color .12s ease; flex-shrink: 0;
+}
+.color-dot:hover { transform: scale(1.14); }
+.color-dot.active { border-color: #FFFFFF; box-shadow: 0 0 0 2px rgba(255,255,255,0.28); transform: scale(1.16); }
+
+.deck-toast {
+  position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+  background: rgba(17, 19, 25, 0.94); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.18);
+  padding: 7px 14px; border-radius: 6px; font-size: 12.5px; opacity: 0;
+  pointer-events: none; transition: opacity .15s ease; z-index: 95;
+}
+.deck-toast.show { opacity: 1; }
+
+/* 总览留在放映区，演讲者仍可阅读讲稿、查看时间。 */
+.overview-overlay {
+  position: fixed; inset: 3vh 3vw 76px; z-index: 80; display: none;
+  flex-direction: column; padding: 12px 16px 16px;
+  background: #141821; border: 1px solid #343c4b; border-radius: 10px;
+  box-shadow: 0 0 0 100vmax rgba(5,8,12,.58);
+}
+.pr-stage-card { position: relative; }
+.pr-stage-card .overview-overlay { position: absolute; inset: -1px; box-shadow: none; }
+.overview-overlay.open { display: flex; }
+body.overview-open .hud { z-index: 81; opacity: 1; pointer-events: auto; }
+.ov-bar { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; }
+.ov-title { font-size: 14px; font-weight: 700; }
+.ov-hint { font-size: 12px; color: #aebbcf; flex: 1; }
+.ov-grid {
+  min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 204px), 1fr));
+  gap: 12px; align-content: start; padding: 2px;
+}
+.ov-card {
+  min-width: 0; padding: 0; text-align: left; font-family: inherit;
+  background: #222937; border: 2px solid transparent; border-radius: 7px;
+  overflow: hidden; cursor: pointer;
+}
+.ov-card:hover, .ov-card:focus-visible { border-color: #a5b7ce; }
+.ov-card.cur { border-color: #67beff; background: #164577; }
+.ov-thumb { position: relative; width: 100%; aspect-ratio: 16 / 9; background: white; overflow: hidden; }
+.ov-thumb-inner { position: absolute; inset: 0; width: 1280px; height: 720px; transform-origin: top left; pointer-events: none; }
+.ov-meta { padding: 6px 8px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #e0e7f1; }
+.ov-no { font: 700 12px var(--font-mono); color: #b3c6dd; }
+.ov-card.cur .ov-no { color: white; }
+.ov-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── 演讲者双屏同步视图（左 70% 大画布+控制栏 · 右 30% 上讲稿过渡 / 下下一页预告 · 中缝可拖拽） ── */
+.presenter-root {
+  display: none; width: 100vw; height: 100vh; flex-direction: column;
+  background: #101217; color: #F1F5F9;
+}
+body.presenter-mode .deck-app, body.presenter-mode .hud, body.presenter-mode .deck-progress { display: none !important; }
+body.presenter-mode .presenter-root { display: flex; }
+
+.pr-top {
+  height: 48px; padding: 0 16px; background: #171A22; border-bottom: 1px solid #272C38;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
+}
+.pr-top-l, .pr-top-r { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pr-top-r { flex-shrink: 0; }
+.pr-title {
+  font-size: 13.5px; font-weight: 700; color: #FFFFFF;
+  max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pr-timer-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.pr-timer {
+  font: 700 21px/1 var(--font-mono); color: #8DE0B2; font-variant-numeric: tabular-nums;
+  min-width: 74px; text-align: right; padding: 3px 6px; border-radius: 5px;
+  border: 1px solid transparent; transition: background .14s ease, border-color .14s ease;
+}
+.pr-timer.editable {
+  cursor: pointer; border-bottom: 1px dashed rgba(141, 224, 178, 0.55);
+}
+.pr-timer.editable:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.28); }
+.pr-timer.over { color: #FCA5A5; }
+.pr-timer.over.editable { border-bottom-color: rgba(252, 165, 165, 0.6); }
+.pr-timer-input {
+  width: 92px; padding: 3px 7px; border-radius: 5px;
+  background: #0D1016; border: 1px solid var(--brand-primary); color: #FFFFFF;
+  font: 700 18px/1.1 var(--font-mono); text-align: center; outline: none;
+  display: none; user-select: text;
+}
+.pr-clock { font: 400 12.5px var(--font-mono); color: #94A3B8; margin-left: 2px; }
+
+.pr-btn {
+  background: #232834; border: 1px solid #353C4D; color: #E2E8F0; font: 400 12px/1 var(--font-sans);
+  padding: 6px 10px; border-radius: 5px; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.pr-btn:hover { background: #2F3646; color: #FFFFFF; }
+.pr-btn.primary { background: var(--brand-primary); border-color: transparent; color: #FFFFFF; font-weight: 700; }
+.pr-btn.primary:hover { opacity: .92; }
+.pr-btn.active { background: var(--brand-primary); border-color: transparent; color: #FFFFFF; font-weight: 700; }
+.pr-btn:disabled { opacity: 0.36; cursor: default; pointer-events: none; }
+.pr-btn.subtle { background: transparent; border-color: #2E3444; color: #CBD5E1; }
+.pr-btn.subtle:hover { background: #232834; color: #FFFFFF; }
+
+.pr-body {
+  flex: 1; min-height: 0; display: flex; padding: 12px 14px; overflow: hidden;
+}
+.pr-left {
+  flex: 1; min-width: 440px; min-height: 0;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.pr-stage-card {
+  flex: 1; min-height: 0; background: #171A22; border: 1px solid #2A303D; border-radius: 8px;
+  padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px;
+}
+.pr-box-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 12px; color: #94A3B8; flex-shrink: 0; min-height: 18px;
+}
+.pr-box-hd-l { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+.pr-box-hd b { color: #FFFFFF; flex-shrink: 0; }
+.pr-box-hd-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-mode-hint { font-size: 11.5px; color: #94A3B8; flex-shrink: 0; }
+.pr-stage-slot {
+  flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden; background: #0B0D11; border-radius: 5px;
+}
+.pr-slide-scale { position: relative; overflow: hidden; background: #FFFFFF; cursor: pointer; }
+.pr-slide-scale > .pr-slide-inner {
+  position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: top left;
+}
+.pr-slide-dom { width: 1280px; height: 720px; position: relative; overflow: hidden; pointer-events: none; }
+
+/* 演讲者当前页下方一体化控制与标注条 */
+.pr-toolbar {
+  background: #171A22; border: 1px solid #2A303D; border-radius: 8px;
+  padding: 7px 10px; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+}
+.pr-tb-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.pr-tb-sep { width: 1px; height: 16px; background: #2D3342; margin: 0 2px; flex-shrink: 0; }
+.pr-pg-btn {
+  background: #202531; border: 1px solid #353C4D; color: #FFFFFF;
+  font: 700 12px/1 var(--font-mono); padding: 6px 10px; border-radius: 5px;
+  cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.pr-pg-btn:hover { background: #2A3040; border-color: #4C556A; }
+
+/* 中缝可拖拽分隔条 */
+.pr-splitter {
+  width: 12px; flex-shrink: 0; cursor: col-resize;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+}
+.pr-splitter::after {
+  content: ""; width: 3px; height: 44px; border-radius: 999px;
+  background: #2C3240; transition: background .14s ease, height .14s ease;
+}
+.pr-splitter:hover::after, .pr-splitter.dragging::after {
+  background: var(--brand-primary); height: 68px;
+}
+
+/* 右侧紧凑栏：默认约 30%，上讲稿与翻页过渡，下下一页预告 */
+.pr-right {
+  width: clamp(270px, 30vw, 430px); flex-shrink: 0; min-height: 0;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.pr-notes-card {
+  flex: 1; min-height: 150px; background: #171A22; border: 1px solid #2A303D; border-radius: 8px;
+  container-type: inline-size;
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+}
+.pr-notes-hd {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  border-bottom: 1px solid #272C38; padding-bottom: 8px; flex-shrink: 0;
+}
+.pr-size-controls { display: flex; gap: 3px; }
+.pr-size-controls .pr-btn { padding-inline: 8px; }
+#prPace { color: #A9B9CF; font: 12px/1.4 var(--font-mono); white-space: nowrap; }
+@container (max-width: 260px) {
+  #prPace { order: 3; width: 100%; }
+}
+.pr-notes-text {
+  flex: 1; min-height: 0; overflow-y: auto; font-size: 16px; line-height: 1.72; color: #F8FAFC;
+  white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 4px; user-select: text;
+}
+.pr-transition {
+  max-height: 35%; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: #1E2430; border: 1px solid #323B4E; border-radius: 6px; padding: 9px 11px;
+  font-size: 13px; line-height: 1.55; color: #E2E8F0; flex-shrink: 0; user-select: text;
+}
+.pr-transition b { color: #FDE68A; margin-right: 6px; }
+
+/* 下方紧凑下一页预告（点击直接翻到下一页） */
+.pr-next-card {
+  flex-shrink: 0; background: #171A22; border: 1px solid #2A303D; border-radius: 8px;
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+  cursor: pointer; transition: border-color .14s ease, background .14s ease;
+}
+.pr-next-card:hover { border-color: var(--brand-primary); background: #1B1F29; }
+.pr-next-card.disabled { cursor: default; opacity: 0.72; }
+.pr-next-card.disabled:hover { border-color: #2A303D; background: #171A22; }
+.pr-next-slot {
+  width: 100%; aspect-ratio: 16 / 9; max-height: 29vh;
+  position: relative; overflow: hidden; background: #0B0D11; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+}
+.pr-next-card .pr-slide-scale { pointer-events: none; }
+.pr-next-cta { font-size: 11px; color: #94A3B8; flex-shrink: 0; }
+.pr-next-card:hover:not(.disabled) .pr-next-cta { color: #FFFFFF; }
+
+@media (max-width: 1120px) {
+  .hud { border-radius: 16px; }
+  .hud-btn { padding-inline: 6px; }
+}
+@media (max-width: 930px) {
+  .pr-clock, .pr-title { display: none; }
+  .pr-top { padding-inline: 10px; gap: 4px; }
+  .pr-top-r { gap: 5px; }
+}
+
+.capture-mode body > :not(.deck-app), .capture-mode .ink-canvas { display: none !important; }
+.capture-mode .deck-app { display: block; width: 1280px; height: 720px; }
+.capture-mode .deck-frame { box-shadow: none; }
+.hud { flex-wrap: wrap; justify-content: center; width: max-content; }
+</style>
+</head>
+<body>
+<div class="deck-app" id="deckApp">
+  <div class="deck-frame" id="deckFrame">
+    <div class="deck-stage-inner" id="deckStageInner">
+      <div class="deck-slide-host" id="slideHost"></div>
+    </div>
+    <svg class="ink-canvas" id="inkCanvas" viewBox="0 0 1280 720" preserveAspectRatio="none" shape-rendering="geometricPrecision">
+      <rect width="1280" height="720" fill="transparent"/>
+      <g class="ink-committed"></g>
+      <g class="ink-remote"></g>
+      <g class="ink-draft"></g>
+    </svg>
+    <div class="laser-dot" id="laserDot"></div>
+  </div>
+</div>
+
+<div class="deck-progress" id="deckProgress" title="点击跳转到对应页面">
+  <div class="deck-progress-fill" id="deckProgressFill"></div>
+</div>
+
+<div class="hud" id="hud">
+  <button class="hud-btn" id="btnPrev" title="上一页">‹ 上页</button>
+  <button class="hud-pg-btn" id="hudPg" title="点击输入页码跳转">01 / 01</button>
+  <button class="hud-btn" id="btnNext" title="下一页">下页 ›</button>
+  <span class="hud-sep"></span>
+  <button class="hud-btn" id="btnOverview" aria-expanded="false" aria-controls="overviewOverlay" title="展开或收起总览">总览</button>
+  <button class="hud-btn" id="btnPresenter" title="打开演讲者双屏同步视图">演讲者视图</button>
+  <span class="hud-sep"></span>
+  <button class="hud-btn" id="btnLaser" data-tool="laser" title="激光笔">激光笔</button>
+  <button class="hud-btn" id="btnPen" data-tool="pen" title="自由画笔">画笔</button>
+  <button class="hud-btn" id="btnHighlight" data-tool="highlighter" title="半透明荧光笔">荧光笔</button>
+  <button class="hud-btn" id="btnRect" data-tool="rect" title="矩形框">矩形框</button>
+  <span class="color-group hidden" id="hudColorGroup"></span>
+  <button class="hud-btn" id="btnUndoInk" title="撤销上一笔" style="display:none;">撤销</button>
+  <button class="hud-btn" id="btnClearInk" title="清除本页标注" style="display:none;">清屏</button>
+  <span class="hud-sep"></span>
+  <button class="hud-btn" id="btnFS" title="全屏放映">全屏</button>
+</div>
+
+<div class="overview-overlay" id="overviewOverlay">
+  <div class="ov-bar">
+    <div class="ov-title" id="ovTitle">全页总览</div>
+    <span class="ov-hint">点缩略图跳页，点空白处收起</span>
+    <button class="pr-btn" id="btnCloseOv" aria-label="收起总览">收起 &nbsp; ×</button>
+  </div>
+  <div class="ov-grid" id="ovGrid"></div>
+</div>
+
+<div class="presenter-root" id="presenterRoot">
+  <header class="pr-top">
+    <div class="pr-top-l">
+      <span class="pr-title" id="prDeckTitle">演讲者视图</span>
+      <button class="pr-btn subtle" id="prOverview" aria-expanded="false" aria-controls="overviewOverlay" title="展开或收起总览">全页总览</button>
+    </div>
+    <div class="pr-top-r">
+      <div class="pr-timer-wrap">
+        <span class="pr-timer" id="prTimer">00:00</span>
+        <input class="pr-timer-input" id="prTimerInput" type="text" placeholder="分 或 分:秒" aria-label="倒计时时长"/>
+        <button class="pr-btn subtle" id="prTimerEdit" style="display:none;" title="自由输入倒计时时长（例如 10 或 08:30）">设时长</button>
+      </div>
+      <button class="pr-btn" id="prTimerToggle">开始计时</button>
+      <button class="pr-btn" id="prTimerMode">切换倒计时</button>
+      <button class="pr-btn" id="prTimerReset" title="停止计时并归零">重置</button>
+      <span class="pr-clock" id="prClock">--:--:--</span>
+    </div>
+  </header>
+
+  <div class="pr-body" id="prBody">
+    <section class="pr-left">
+      <div class="pr-stage-card">
+        <div class="pr-box-hd">
+          <div class="pr-box-hd-l">
+            <b>当前页</b>
+            <span class="pr-box-hd-title" id="prCurTitle"></span>
+          </div>
+          <span class="pr-mode-hint" id="prModeHint">点击画面或滚轮翻页</span>
+        </div>
+        <div class="pr-stage-slot" id="prCurSlot">
+          <div class="pr-slide-scale" id="prCurScale">
+            <div class="pr-slide-inner" id="prCurInner">
+              <div class="pr-slide-dom" id="prCurHost"></div>
+            </div>
+            <svg class="ink-canvas" id="prInkCanvas" viewBox="0 0 1280 720" preserveAspectRatio="none" shape-rendering="geometricPrecision">
+              <rect width="1280" height="720" fill="transparent"/>
+              <g class="ink-committed"></g>
+              <g class="ink-remote"></g>
+              <g class="ink-draft"></g>
+            </svg>
+            <div class="laser-dot" id="prLaserDot"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pr-toolbar">
+        <div class="pr-tb-group">
+          <button class="pr-btn active" id="prToolNone" data-tool="none" title="指针/翻页模式">指针</button>
+          <button class="pr-btn" id="prToolLaser" data-tool="laser" title="激光笔，实时同步大屏">激光笔</button>
+          <button class="pr-btn" id="prToolPen" data-tool="pen" title="自由画笔，实时同步大屏">画笔</button>
+          <button class="pr-btn" id="prToolHighlight" data-tool="highlighter" title="半透明荧光笔，实时同步大屏">荧光笔</button>
+          <button class="pr-btn" id="prToolRect" data-tool="rect" title="矩形框选，实时同步大屏">矩形框</button>
+          <span class="color-group" id="prColorGroup"></span>
+          <span class="pr-tb-sep"></span>
+          <button class="pr-btn subtle" id="prUndoInk" title="撤销上一笔" disabled>撤销</button>
+          <button class="pr-btn subtle" id="prClearInk" title="清除本页标注" disabled>清屏</button>
+        </div>
+        <div class="pr-tb-group">
+          <button class="pr-btn" id="prPrev" title="上一页">‹ 上一页</button>
+          <button class="pr-pg-btn" id="prPg" title="点击输入页码跳转">01 / 01</button>
+          <button class="pr-btn primary" id="prNext" title="下一页">下一页 ›</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="pr-splitter" id="prSplitter" title="左右拖动调整备注宽度，双击恢复默认"></div>
+
+    <aside class="pr-right" id="prRight">
+      <div class="pr-notes-card">
+        <div class="pr-notes-hd">
+          <b id="prNotesLabel" style="font-size:14px">本页讲稿</b>
+          <span id="prPace"></span>
+          <div class="pr-size-controls">
+            <button class="pr-btn subtle" id="prFontMinus" title="缩小讲稿字号">A-</button>
+            <button class="pr-btn subtle" id="prFontPlus" title="放大讲稿字号">A+</button>
+          </div>
+        </div>
+        <div class="pr-notes-text" id="prNotesText"></div>
+        <div class="pr-transition" id="prTransition" style="display:none;"></div>
+      </div>
+
+      <div class="pr-next-card" id="prNextCard" title="点击切换到下一页">
+        <div class="pr-box-hd">
+          <div class="pr-box-hd-l">
+            <b>下一页</b>
+            <span class="pr-box-hd-title" id="prNxtTitle"></span>
+          </div>
+          <span class="pr-next-cta" id="prNextCta">点击切换 ›</span>
+        </div>
+        <div class="pr-next-slot" id="prNxtSlot"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="deck-toast" id="deckToast"></div>

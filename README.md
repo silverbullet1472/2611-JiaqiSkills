@@ -11,7 +11,7 @@
 | [human-presentation](human-presentation/SKILL.md) | 优化汇报页面的文案、信息层级与图文关系 |
 | [inline-visual-explain](inline-visual-explain/SKILL.md) | 主动用内联图示和轻量交互解释结构、流程、趋势和方案取舍，复用当前宿主的展示能力 |
 | [model-check](model-check/SKILL.md) | 在 Windows 上用最新版 Dubias 检测 Codex 模型指纹，支持单轮和多轮采样 |
-| [wangxin-presentation](wangxin-presentation/SKILL.md) | 制作网信中心风格的HTML汇报，包含模板、素材与播放器 |
+| [wangxin-presentation](wangxin-presentation/SKILL.md) | 网信中心固定外壳，输出离线演示台、可编辑和全图 PPTX、Word 逐页讲稿 |
 | [work-reports](work-reports/SKILL.md) | 根据项目记录写周报，或根据周报文字汇总月报 |
 | [xhs-preflight](xhs-preflight/SKILL.md) | 只检查小红书图文和视频的合规与限流风险，按需对照账号历史数据排查低曝光 |
 | [xhs-research](xhs-research/SKILL.md) | 搜索并对照同题笔记与发布时间（周几和时段），只有主题也能选切口和试发窗口，有初稿时给优化建议，报告与样本合在一份离线 HTML 中 |
@@ -34,7 +34,7 @@
 ```
 
 ```text
-使用 $wangxin-presentation，根据提供的材料制作网信中心风格HTML汇报。
+使用 $wangxin-presentation，根据提供的材料制作网信中心汇报和配套讲稿。
 ```
 
 ## 本机技能共享目录
@@ -93,9 +93,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcS
 
 ## 网信中心汇报说明
 
-默认采用电脑端16∶9分页HTML，图片和播放器内嵌，支持目录跳转、翻页、图片放大、全屏及打印PDF。MiSans通过小米官方服务在线加载，失败时回退微软雅黑等系统字体；断网仍可演示，字形可能不同。技能提供演示外框、页标题和常规正文字体，正文的构图、组件与图示由当前任务设计。
+[wangxin-presentation](wangxin-presentation/SKILL.md) v1.0.2 派生自 linping-uni-ppt v2.9.4，独立维护。新稿运行 `cli.py`，使用随包的网信中心外壳和思源字体，正文自由设计。保留逐页稿确认、讲稿、过渡语、离线双屏演示和四件套导出。制作接口见[页面编码](wangxin-presentation/references/04_canvas_coding.md)。
 
-字体使用说明、原始视觉素材出处及制作接口见该技能的`references/`。本仓库未包含原业务汇报的输入数据或试用HTML。
+旧项目仍可直接调用 `scripts/render_deck.py` 重建旧版 HTML，旧接口和素材保持兼容。新稿与旧项目的输入格式不同。
 
 ## 个人全局工作约定
 

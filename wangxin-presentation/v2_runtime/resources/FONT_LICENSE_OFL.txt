@@ -1,0 +1,9 @@
+SIL Open Font License 1.1 (OFL-1.1) Notice
+
+本 Skill 仅内置常用字字符清单（config/common_chars_zh.txt），不直接打包大体积字体二进制文件。
+运行期优先复用本机已安装的 Noto Sans SC / Noto Serif SC（思源黑体 / 思源宋体）字体，或从 Google Fonts 开源仓库按需拉取缓存至用户本地目录 ~/.linping-uni-ppt/fonts/。
+
+Noto Sans SC & Noto Serif SC (Source Han Sans / Source Han Serif)
+Copyright (c) Google LLC / Adobe Systems Incorporated.
+Licensed under the SIL Open Font License, Version 1.1:
+https://scripts.sil.org/OFL
