@@ -96,7 +96,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcS
 
 [wangxin-presentation](wangxin-presentation/SKILL.md) v1.0.2 派生自 linping-uni-ppt v2.9.4，独立维护。新稿运行 `cli.py`，使用随包的网信中心外壳和思源字体，正文自由设计。保留逐页稿确认、讲稿、过渡语、离线双屏演示和四件套导出。制作接口见[页面编码](wangxin-presentation/references/04_canvas_coding.md)。
 
-旧项目仍可直接调用 `scripts/render_deck.py` 重建旧版 HTML，旧接口和素材保持兼容。新稿与旧项目的输入格式不同。
+旧项目继续调用 [scripts/render_deck.py](wangxin-presentation/scripts/render_deck.py) 重建单文件 HTML。[旧版接口](wangxin-presentation/references/legacy/authoring.md)、[样例](wangxin-presentation/references/legacy/example.md)和参考截图归入 `references/legacy/`。旧版模板仍从 `assets/` 原路径读取，现行版固定外壳使用 `assets/shell/`。
 
 ## 个人全局工作约定
 
