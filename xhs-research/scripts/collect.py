@@ -4,7 +4,7 @@
   helper        打印可直接注入的只读页面助手 xhs_helper.js
   rank          汇总并去重多词搜索列表，按估算日均赞粗排并生成待采队列 .work/queue.json
   ingest        解析分批导出文件（支持工具输出包装、JSON、JSONL、stdin），增量写入样本.json
-  covers        顺序低频下载未落盘首图（魔数判扩展名），并回写样本.json 的 cover 字段
+  covers        从当前视口的本地截图按笔记 ID 裁出首图
   sheets        按 report.py 的最终分组生成高低两组首图拼版（covers_H.png / covers_L.png）
   patch-report  安全写入顶层 report（及可选 scope/topic）到样本.json，可选直接生成同题调研.html
   clean         清理中间目录 .work/，只保留正式交付文件
@@ -12,13 +12,10 @@
 
 import argparse
 import json
-import random
 import re
 import shutil
 import subprocess
 import sys
-import time
-import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
@@ -67,7 +64,7 @@ def parse_count(val):
     return None
 
 
-def unwrap_json_payload(raw_text):
+def unwrap_json_payload(raw_text, state=None):
     """兼容裸 JSON、JSONL、工具返回的 value 包装及带前缀头的日志文本。"""
     text = raw_text.lstrip("\ufeff").strip()
     if not text:
@@ -91,31 +88,45 @@ def unwrap_json_payload(raw_text):
     if obj is None:
         # 尝试按 JSONL 解析（严格按 \n 切行，避免正文内 \u2028/\u2029 被 splitlines() 截断）
         rows = []
+        remaining = 0
+        found = False
         for line in text.split("\n"):
             line = line.rstrip("\r").strip()
             if not line:
                 continue
             parsed = try_load(line)
             if isinstance(parsed, dict):
-                rows.append(parsed)
-        if rows:
-            return rows, 0
+                found = True
+                records, remaining = extract_records(parsed, state)
+                rows.extend(records)
+        if found:
+            return rows, remaining
         raise ValueError("无法解析输入为 JSON 或 JSONL")
 
-    return extract_records(obj)
+    return extract_records(obj, state)
 
 
-def extract_records(obj):
+def extract_records(obj, state=None):
     if isinstance(obj, str):
-        return unwrap_json_payload(obj)
+        return unwrap_json_payload(obj, state)
     if isinstance(obj, list):
         # 兼容 MCP [{"type":"text","text":"..."}] 包装
         if len(obj) == 1 and isinstance(obj[0], dict) and obj[0].get("type") == "text" and isinstance(obj[0].get("text"), str):
-            return unwrap_json_payload(obj[0]["text"])
+            return unwrap_json_payload(obj[0]["text"], state)
+        if any(isinstance(x, dict) and ("stop_reason" in x or "notes" in x or "items" in x) for x in obj):
+            rows = []
+            for x in obj:
+                records, remaining = extract_records(x, state)
+                rows.extend(records)
+            return rows, remaining
         return [x for x in obj if isinstance(x, dict)], 0
     if isinstance(obj, dict):
         if "value" in obj and obj["value"] is not None:
-            return extract_records(obj["value"])
+            return extract_records(obj["value"], state)
+        if state is not None:
+            if obj.get("stop_reason") or obj.get("blocked") or obj.get("circuitBreak"):
+                state["stop_reason"] = obj.get("stop_reason") or obj.get("reason") or "blocked"
+            state["skipped"].update(nid for nid in obj.get("empty_ids", []) if HEX24_RE.fullmatch(nid))
         rem = int(obj.get("remaining") or 0) if isinstance(obj.get("remaining"), (int, float)) else 0
         for key in ("notes", "items", "wave", "out", "records"):
             if isinstance(obj.get(key), list):
@@ -125,7 +136,7 @@ def extract_records(obj):
     return [], 0
 
 
-def read_input_records(paths):
+def read_input_records(paths, state):
     records = []
     remaining = 0
     for p in paths:
@@ -134,7 +145,7 @@ def read_input_records(paths):
         else:
             raw = Path(p).read_text(encoding="utf-8-sig")
         # 按导出顺序读入，最后一块的 remaining 才是当前缓存余量。
-        recs, remaining = unwrap_json_payload(raw)
+        recs, remaining = unwrap_json_payload(raw, state)
         records.extend(recs)
     return records, remaining
 
@@ -148,21 +159,9 @@ def work_dir_of(out_dir):
 def find_local_cover(cover_dir, nid):
     for ext in IMAGE_EXTS:
         p = cover_dir / f"{nid}{ext}"
-        if p.is_file() and p.stat().st_size > 500:
+        if p.is_file() and p.stat().st_size > 0:
             return p
     return None
-
-
-def detect_image_ext(data):
-    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return ".webp"
-    if data[:3] == b"\xff\xd8\xff":
-        return ".jpg"
-    if data[:8] == b"\x89PNG\r\n\x1a\n":
-        return ".png"
-    if len(data) >= 12 and data[4:8] == b"ftyp" and b"avif" in data[8:16]:
-        return ".avif"
-    return ".jpg"
 
 
 def load_raw_map(raw_jsonl):
@@ -195,7 +194,7 @@ def raw_richness(rec):
     has_content = bool(rec.get("body") or rec.get("video"))
     tags = rec.get("tags")
     tags_score = 2 if (isinstance(tags, list) and len(tags) > 0) else (1 if isinstance(tags, list) else 0)
-    has_cover = bool(rec.get("cover") or rec.get("cover_url"))
+    has_cover = bool(rec.get("cover"))
     return (full_stats, has_pub, has_content, tags_score, has_cover)
 
 
@@ -210,6 +209,8 @@ def seed_raw_from_sample(out_dir, raw_map):
     for n in old_data.get("notes", []):
         nid = str(n.get("id") or "").strip()
         if nid:
+            if old_data.get("collected_at") and not n.get("collected_at"):
+                n["collected_at"] = old_data["collected_at"]
             raw_map[nid] = merge_raw_record(n, raw_map[nid]) if nid in raw_map else dict(n)
     return raw_map
 
@@ -230,8 +231,8 @@ def merge_raw_record(old, new):
         if new.get("tags") == [] and "tags" not in merged:
             merged["tags"] = []
     else:
-        # 仅补齐旧记录缺失的字段（如首图链接或评论）
-        for k in ("cover_url", "cover", "comments", "published_at"):
+        # 仅补齐旧记录缺失的字段（如首图或评论）
+        for k in ("cover", "comments", "published_at"):
             if not merged.get(k) and new.get(k):
                 merged[k] = new[k]
     # 内容更完整的快照未必带有详情链接，续采时独立保留可用链接。
@@ -306,15 +307,15 @@ def cmd_rank(args):
     exclude_words = [w.strip().casefold() for w in (args.exclude_words or "").split(",") if w.strip()]
     exclude_ids = {i.strip().lower() for i in (args.exclude_ids or "").split(",") if i.strip()}
 
-    existing_ids = set(load_raw_map(wdir / "raw_notes.jsonl").keys())
-    sample_path = out_dir / "样本.json"
-    if sample_path.is_file():
-        sd = json.loads(sample_path.read_text(encoding="utf-8-sig"))
-        for n in sd["notes"]:
-            if n.get("id"):
-                existing_ids.add(str(n["id"]).strip())
-
-    raw_items, rem_lists = read_input_records(args.inputs)
+    state = load_state(wdir)
+    raw_items, rem_lists = read_input_records(args.inputs, state)
+    persist_stop(wdir, state)
+    raw_map = seed_raw_from_sample(out_dir, load_raw_map(wdir / "raw_notes.jsonl"))
+    sample = build_clean_sample(out_dir, raw_map, size=args.size, days_window=args.days)
+    sample["window_at"] = now_dt.isoformat(timespec="seconds")
+    scored = scored_ids(sample)
+    exclude_ids.update(state["skipped"])
+    exclude_ids.update(raw_map.keys() - scored)
     merged = {}
     for it in raw_items:
         nid = str(it.get("id") or "").strip()
@@ -373,7 +374,7 @@ def cmd_rank(args):
         if args.days > 0 and known_date and est_days > args.days + 1:
             skipped_old += 1
             continue
-        done = item["id"] in existing_ids
+        done = item["id"] in raw_map
         if done:
             already_done += 1
         item["est_days"] = est_days
@@ -387,49 +388,24 @@ def cmd_rank(args):
     req_size = args.size
     if req_size < 1 or args.buffer < 0:
         sys.exit("--size 应为正整数，--buffer 不能为负数")
-    eff_size = min(req_size, total_cand // 2)
-    elastic_note = ""
-    if eff_size == 0:
-        elastic_note = "可比候选不足两篇，无法组成高低两组。"
-    elif not args.strict_size and total_cand < 2 * req_size + 10:
-        elastic_note = (
-            f"有效候选仅 {total_cand} 篇（不足 {2 * req_size + 10} 篇），"
-            f"建议按实效收口为每组 {min(eff_size, 20 if total_cand >= 46 else 15)} 篇以避免硬凑中腰部"
-        )
-
-    # 先给两端各留足目标篇数，剩余候选再平分为备用。
-    buf = min(args.buffer, total_cand // 2 - eff_size)
-    high_slice = kept[: eff_size + buf]
-    low_slice = kept[-(eff_size + buf) :] if eff_size else []
-
-    selected = []
-    for x in high_slice:
-        selected.append(dict(x, bucket="H"))
-    for x in low_slice:
-        selected.append(dict(x, bucket="L"))
-
-    pending = [x for x in selected if not x["collected"]]
-    by_query = {}
-    for x in pending:
-        q = x["queries"][0] if x["queries"] else "(未标词)"
-        by_query.setdefault(q, []).append(x["id"])
-
+    # 从两端向内取，低组从最低分开始。候选为奇数时也保留可用于补位的那一篇。
+    limit = req_size + args.buffer
+    high = kept[:min(limit, (total_cand + 1) // 2)]
+    low = list(reversed(kept[len(high):]))[:limit]
+    selected = [dict(x, bucket=b) for b, rows in (("H", high), ("L", low)) for x in rows]
     queue = dict(
         generated_at=now_dt.isoformat(timespec="seconds"),
         days_window=args.days,
         requested_size=req_size,
-        effective_size=eff_size,
+        effective_size=min(req_size, total_cand // 2),
         total_raw=len(raw_items),
         total_unique=len(merged),
         total_comparable=total_cand,
         already_collected=already_done,
-        pending_count=len(pending),
-        by_query=by_query,
-        pending_ids=[x["id"] for x in pending],
         selected=selected,
     )
+    pending = refresh_pending_queue(wdir, queue, sample, state, scored)
     qpath = wdir / "queue.json"
-    qpath.write_text(json.dumps(queue, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # 生成紧凑可读标题清单，方便在进详情前快速核对并剔除跑题样本
     preview_lines = []
@@ -438,6 +414,8 @@ def cmd_rank(args):
         preview_lines.append(f"=== {label} ({len(rows)} 篇) ===")
         for idx, x in enumerate(rows, 1):
             mark = "[已采]" if x["collected"] else ""
+            if not mark and x["id"] not in pending["remaining_ids"]:
+                mark = "[候补]"
             vtag = "[V]" if x["video"] else ""
             preview_lines.append(
                 f"{bucket_code}{idx:02d} {x['id']} {mark}{vtag} 赞{x['likes']} 日均{x['rate']} ({x['time'] or '无时间'}) {x['title']} @{x['author']}"
@@ -454,18 +432,15 @@ def cmd_rank(args):
         f"候选去重 {len(merged)} 篇 -> 有效可比 {total_cand} 篇"
         f"（{'、'.join(skip_bits)}；已采 {already_done}）"
     )
-    if elastic_note:
-        print("弹性建议：" + elastic_note)
-    print(f"目标队列：每组 {eff_size} 篇，另各备 {buf} 篇，待采 {len(pending)} 篇 -> {qpath}（标题清单：{preview_path}）")
+    print_progress(pending)
+    print(f"队列：{qpath}（标题清单：{preview_path}）")
     if rem_lists > 0:
         print(f"WARN：页面列表缓存尚余 {rem_lists} 条未导完，请再调一次 dumpLists(true) 并一并传入 rank！")
-    for q, ids in by_query.items():
-        print(f"  [{q}] {len(ids)} 篇: {json.dumps(ids, ensure_ascii=False)}")
     if args.show_titles:
         print("\n".join(preview_lines))
 
 
-def build_clean_sample(out_dir, raw_map, topic=None, scope=None, tz=None, size=None, metric=None, update_collected_at=True):
+def build_clean_sample(out_dir, raw_map, topic=None, scope=None, tz=None, size=None, metric=None, days_window=None):
     sample_path = out_dir / "样本.json"
     cover_dir = out_dir / "首图"
     existing = {}
@@ -509,11 +484,7 @@ def build_clean_sample(out_dir, raw_map, topic=None, scope=None, tz=None, size=N
                 item["comments"] = str(r["comments"])
         notes_out.append(item)
 
-    collected_ts = (
-        datetime.now(BJT).strftime("%Y-%m-%dT%H:%M+08:00")
-        if (update_collected_at or not existing.get("collected_at"))
-        else existing["collected_at"]
-    )
+    collected_ts = datetime.now(BJT).isoformat(timespec="seconds")
     sample = {
         "topic": topic if topic is not None else existing.get("topic", ""),
         "scope": scope if scope is not None else existing.get("scope", ""),
@@ -528,57 +499,96 @@ def build_clean_sample(out_dir, raw_map, topic=None, scope=None, tz=None, size=N
     eff_metric = metric if metric is not None else existing.get("metric")
     if eff_metric:
         sample["metric"] = eff_metric
+    if days_window is not None:
+        sample["days_window"] = days_window
+    elif "days_window" in existing:
+        sample["days_window"] = existing["days_window"]
+    if "window_at" in existing:
+        sample["window_at"] = existing["window_at"]
     sample["notes"] = notes_out
     if existing.get("report"):
         sample["report"] = existing["report"]
 
-    sample_path.write_text(json.dumps(sample, ensure_ascii=False, indent=2), encoding="utf-8")
-    return sample_path, notes_out
+    return sample
 
 
-def refresh_pending_queue(wdir, collected_ids):
-    qpath = wdir / "queue.json"
-    if not qpath.is_file():
-        return None
-    q = json.loads(qpath.read_text(encoding="utf-8-sig"))
-    selected = q.get("selected", [])
-    eff_size = int(q.get("effective_size", 30))
-    if eff_size < 1:
-        return None
-    done_h = sum(1 for x in selected if x.get("bucket") == "H" and str(x.get("id") or "") in collected_ids)
-    done_l = sum(1 for x in selected if x.get("bucket") == "L" and str(x.get("id") or "") in collected_ids)
-    need_h = max(0, eff_size - done_h)
-    need_l = max(0, eff_size - done_l)
+def load_state(wdir):
+    path = wdir / "pending.json"
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    marker = wdir.parent / "采集停止.json"
+    reason = json.loads(marker.read_text(encoding="utf-8"))["reason"] if marker.is_file() else None
+    return {"skipped": set(previous.get("skipped_ids", [])), "stop_reason": reason}
 
-    rem_items = []
-    for x in selected:
-        if str(x.get("id") or "") in collected_ids:
-            continue
-        b = x.get("bucket")
-        if b == "H" and need_h == 0:
-            continue
-        if b == "L" and need_l == 0:
-            continue
-        rem_items.append(x)
 
+def persist_stop(wdir, state):
+    marker = wdir.parent / "采集停止.json"
+    if state["stop_reason"] and not marker.exists():
+        reason = str(state["stop_reason"])
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", reason):
+            reason = "blocked"
+        marker.write_text(json.dumps({"reason": reason, "at": datetime.now(BJT).isoformat(timespec="seconds")}), encoding="utf-8")
+
+
+def scored_ids(sample, *, auto_metric=True):
+    size = sample.get("size", 30)
+    _, ranked, _ = report.rank_notes(sample)
+    if auto_metric and "metric" not in sample and len(ranked) < 2 * size:
+        # 仅在整批改用日均赞确实能增加有效样本时降级，不覆盖显式口径。
+        if any(n["stats"][0] is not None and None in n["stats"] for n in sample["notes"]):
+            _, likes_ranked, _ = report.rank_notes(dict(sample, metric="likes"))
+            if len(likes_ranked) > len(ranked):
+                sample["metric"] = "likes"
+                ranked = likes_ranked
+    return {row["id"] for row in ranked}
+
+
+def refresh_pending_queue(wdir, queue, sample, state, scored):
+    # 列表高低组只决定补位顺序。报告重新计分，合适的同题存档也抵扣目标。
+    size = sample.get("size", 30)
+    seen = {n["id"] for n in sample["notes"]} | state["skipped"]
+    gap = max(0, 2 * size - len(scored))
+    candidates = {}
+    needs = {}
+    for bucket in ("H", "L"):
+        rows = [x for x in queue.get("selected", []) if x["bucket"] == bucket]
+        rows.sort(key=lambda x: x["rate"], reverse=bucket == "H")
+        done = sum(x["id"] in scored for x in rows)
+        candidates[bucket] = [x for x in rows if x["id"] not in seen]
+        needs[bucket] = max(0, size - done)
+    # 未出现在本轮列表里的同题存档也能抵扣缺口。优先同端补位，一端耗尽后才从另一端补。
+    high, low = candidates["H"], candidates["L"]
+    count_h = min(needs["H"], max(gap - needs["L"], (gap + 1) // 2))
+    count_h = min(len(high), max(gap - len(low), count_h))
+    pending = high[:count_h] + low[:gap - count_h]
+    if state["stop_reason"]:
+        pending.clear()
     by_query = {}
-    for x in rem_items:
+    for x in pending:
         qs = x.get("queries") or []
-        label = qs[0] if qs else "(未标词)"
-        by_query.setdefault(label, []).append(x["id"])
-    pending_obj = {
-        "effective_size": eff_size,
-        "done_h": done_h,
-        "done_l": done_l,
-        "need_h": need_h,
-        "need_l": need_l,
-        "target_done": need_h == 0 and need_l == 0,
-        "remaining_candidates": len(rem_items),
-        "remaining_ids": [x["id"] for x in rem_items],
-        "remaining_by_query": by_query,
-    }
-    (wdir / "pending.json").write_text(json.dumps(pending_obj, ensure_ascii=False, indent=2), encoding="utf-8")
-    return pending_obj
+        by_query.setdefault(qs[0] if qs else "(未标词)", []).append(x["id"])
+    ids = [x["id"] for x in pending]
+    progress = dict(
+        target=2 * size, scored=len(scored), missing=gap, target_done=gap == 0,
+        stopped=bool(state["stop_reason"]), skipped_ids=sorted(state["skipped"]),
+        remaining_candidates=len(ids), remaining_ids=ids, remaining_by_query=by_query,
+    )
+    if queue:
+        queue.update(pending_count=len(ids), pending_ids=ids, by_query=by_query, stopped=progress["stopped"])
+        (wdir / "queue.json").write_text(json.dumps(queue, ensure_ascii=False, indent=2), encoding="utf-8")
+    (wdir / "pending.json").write_text(json.dumps(progress, ensure_ascii=False, indent=2), encoding="utf-8")
+    return progress
+
+
+def print_progress(info):
+    print(f"可计分 {info['scored']}/{info['target']} 篇，待采 {info['remaining_candidates']} 篇。")
+    if info["stopped"]:
+        print("本轮已停止，仅处理本地资料，不再访问平台。")
+    elif info["target_done"]:
+        print("已达到有效样本目标，停止打开新笔记。")
+    elif info["remaining_candidates"] < info["missing"]:
+        print("候选不足，优先复用同题存档或已收集的列表，仍有缺口时按实际数量交付。")
+    for q, ids in info["remaining_by_query"].items():
+        print(f"  待采 [{q}] ({len(ids)} 篇): {json.dumps(ids, ensure_ascii=False)}")
 
 
 def cmd_ingest(args):
@@ -587,122 +597,77 @@ def cmd_ingest(args):
     wdir = work_dir_of(out_dir)
     raw_jsonl = wdir / "raw_notes.jsonl"
 
+    state = load_state(wdir)
+    if args.stop:
+        state["stop_reason"] = args.stop
+        persist_stop(wdir, state)
+    incoming, rem_wave = read_input_records(args.inputs, state)
+    persist_stop(wdir, state)
+    for nid in args.skip_ids.split(","):
+        if nid.strip():
+            if not HEX24_RE.fullmatch(nid.strip()):
+                sys.exit("--skip-ids 需传入逗号分隔的笔记 ID")
+            state["skipped"].add(nid.strip())
     raw_map = seed_raw_from_sample(out_dir, load_raw_map(raw_jsonl))
     before = len(raw_map)
-    incoming, rem_wave = read_input_records(args.inputs)
-    accepted = 0
     for rec in incoming:
         nid = str(rec.get("id") or "").strip()
-        if not HEX24_RE.match(nid):
-            continue
-        raw_map[nid] = merge_raw_record(raw_map.get(nid), rec)
-        accepted += 1
+        if HEX24_RE.fullmatch(nid):
+            raw_map[nid] = merge_raw_record(raw_map.get(nid), rec)
 
     save_raw_map(raw_jsonl, raw_map)
-    pending_info = refresh_pending_queue(wdir, set(raw_map))
-    size = args.size
-    if size is None and pending_info:
-        size = pending_info["effective_size"]
-    sample_path, notes_out = build_clean_sample(
-        out_dir,
-        raw_map,
-        topic=args.topic,
-        scope=args.scope,
-        tz=args.tz,
-        size=size,
-        metric=args.metric,
-        update_collected_at=True,
+    qpath = wdir / "queue.json"
+    queue = json.loads(qpath.read_text(encoding="utf-8-sig")) if qpath.is_file() else {}
+    sample = build_clean_sample(
+        out_dir, raw_map, topic=args.topic, scope=args.scope, tz=args.tz,
+        size=args.size if args.size is not None else queue.get("requested_size"),
+        metric=args.metric, days_window=queue.get("days_window"),
     )
-
-    vids = sum(1 for n in notes_out if n.get("video"))
-    imgs = len(notes_out) - vids
-    with_pub = sum(1 for n in notes_out if n.get("published_at"))
-    cover_dir = out_dir / "首图"
-    need_cover = sum(
-        1 for nid, r in raw_map.items() if r.get("cover_url") and not find_local_cover(cover_dir, nid)
-    )
-    q_hint = ""
-    if pending_info is not None:
-        if pending_info["target_done"]:
-            q_hint = f" | 已达标(H {pending_info['done_h']}/{pending_info['effective_size']}, L {pending_info['done_l']}/{pending_info['effective_size']})"
-        else:
-            q_hint = (
-                f" | 进度 H {pending_info['done_h']}/{pending_info['effective_size']} / "
-                f"L {pending_info['done_l']}/{pending_info['effective_size']}"
-                f"（还缺 {pending_info['need_h'] + pending_info['need_l']} 篇，候选池余 {pending_info['remaining_candidates']}）"
-            )
-    print(
-        f"本波读入 {accepted} 条（净增 {len(raw_map) - before} 篇）| "
-        f"累计 {len(notes_out)} 篇（图文 {imgs} / 视频 {vids}，含精确发布时间 {with_pub} 篇）| "
-        f"待下首图 {need_cover} 张{q_hint} -> {sample_path}"
-    )
+    notes = sample["notes"]
+    if queue.get("generated_at"):
+        sample["window_at"] = queue["generated_at"]
+    scored = scored_ids(sample, auto_metric=bool(queue))
+    progress = refresh_pending_queue(wdir, queue, sample, state, scored)
+    if notes:
+        sample_path = out_dir / "样本.json"
+        sample_path.write_text(json.dumps(sample, ensure_ascii=False, indent=2), encoding="utf-8")
+    vids = sum(1 for n in notes if n.get("video"))
+    covers = sum(1 for n in notes if n.get("cover"))
+    print(f"本批净增 {len(notes) - before} 篇，累计 {len(notes)} 篇（视频 {vids} 篇，首图 {covers} 张），"
+          f"计分方式 {sample.get('metric', 'weighted')}。")
     if rem_wave > 0:
         print(f"WARN：页面波次缓存尚余 {rem_wave} 条未导完，请再调一次 dumpWave(true) 并再次 ingest！")
-    if pending_info is not None and not pending_info["target_done"]:
-        for q, ids in pending_info["remaining_by_query"].items():
-            print(f"  待采 [{q}] ({len(ids)} 候选): {json.dumps(ids, ensure_ascii=False)}")
+    print_progress(progress)
 
 
 def cmd_covers(args):
+    """裁切已显示的页面截图，按视口比例换算高 DPI 截图坐标。"""
+    from PIL import Image
+
     out_dir = Path(args.dir).resolve()
-    wdir = work_dir_of(out_dir)
-    cover_dir = out_dir / "首图"
-    cover_dir.mkdir(parents=True, exist_ok=True)
-    raw_map = seed_raw_from_sample(out_dir, load_raw_map(wdir / "raw_notes.jsonl"))
-    if not raw_map:
-        print("未找到待处理样本记录，跳过首图下载。")
-        return
-
-    t0 = time.monotonic()
-    downloaded = 0
-    skipped = 0
-    failed = 0
-
-    for nid, rec in raw_map.items():
-        if find_local_cover(cover_dir, nid):
-            skipped += 1
-            continue
-        url = str(rec.get("cover_url") or "").strip()
-        if not url or not url.startswith(("http://", "https://")):
-            continue
-        if downloaded > 0 and args.delay_max > 0:
-            lo = max(0.0, args.delay_min)
-            hi = max(lo, args.delay_max)
-            time.sleep(random.uniform(lo, hi))
-        try:
-            req = urllib.request.Request(
-                url,
-                headers={
-                    "User-Agent": (
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                    ),
-                    "Referer": "https://www.xiaohongshu.com/",
-                },
-            )
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                data = resp.read()
-            if len(data) < 500:
-                raise ValueError(f"图片过小 ({len(data)}B)")
-            ext = detect_image_ext(data)
-            (cover_dir / f"{nid}{ext}").write_bytes(data)
-            downloaded += 1
-        except Exception as exc:
-            failed += 1
-            print(f"WARN 首图失败 {nid}: {exc}", file=sys.stderr)
-
-    build_clean_sample(out_dir, raw_map, update_collected_at=False)
-
-    elapsed = time.monotonic() - t0
-    if args.min_wave_sec > 0 and elapsed < args.min_wave_sec:
-        rem = args.min_wave_sec - elapsed
-        time.sleep(rem)
-        elapsed = time.monotonic() - t0
-
-    print(
-        f"首图顺序保存完成：新下 {downloaded} 张，跳过已有 {skipped} 张，失败 {failed} 张"
-        f"（耗时 {elapsed:.1f}s）"
-    )
+    target = out_dir / "首图"
+    target.mkdir(parents=True, exist_ok=True)
+    raw = sys.stdin.read() if args.rects == "-" else Path(args.rects).read_text(encoding="utf-8-sig")
+    meta = json.loads(raw)
+    if meta.get("blocked") or meta.get("circuitBreak"):
+        sys.exit("页面提示异常，停止截图处理并用 ingest --stop 记录。")
+    rows = meta.get("targets", [meta])
+    saved = 0
+    with Image.open(args.screenshot) as im:
+        for item in rows:
+            nid, rect = item.get("id", ""), item.get("coverRect")
+            if not rect or not HEX24_RE.fullmatch(nid) or find_local_cover(target, nid):
+                continue
+            x, y, w, h, vw, vh = (rect[k] for k in ("x", "y", "width", "height", "viewportWidth", "viewportHeight"))
+            if not (0 <= x < x + w <= vw and 0 <= y < y + h <= vh):
+                sys.exit("首图区域超出视口，未裁切该图。")
+            sx, sy = im.width / vw, im.height / vh
+            if abs(sx / sy - 1) > 0.01:
+                sys.exit("截图与视口比例不符，请使用同一时刻的网页可见区域截图。")
+            box = (round(x * sx), round(y * sy), round((x + w) * sx), round((y + h) * sy))
+            im.crop(box).save(target / f"{nid}.png")
+            saved += 1
+    print(f"从本地截图保存 {saved} 张首图，下一次 ingest 时关联到样本。")
 
 
 def render_sheets_pil(src, groups, out_dir, cols):
@@ -895,26 +860,27 @@ def main():
     p_rank.add_argument("--days", type=int, default=30, help="近 N 天窗口（默认 30，0 表示不限）")
     p_rank.add_argument("--size", type=int, default=30, help="每组目标篇数（默认 30）")
     p_rank.add_argument("--buffer", type=int, default=8, help="每端预留备用篇数（默认 8）")
-    p_rank.add_argument("--strict-size", action="store_true", help="强制按指定 size 不提示弹性收口")
+    p_rank.add_argument("--strict-size", action="store_true", help=argparse.SUPPRESS)  # 兼容旧命令
     p_rank.add_argument("--show-titles", action="store_true", help="直接在终端打印队列标题清单")
     p_rank.add_argument("--now", default="", help="参考采集时间 ISO（默认当前北京时间）")
     p_rank.set_defaults(func=cmd_rank)
 
     p_ingest = sub.add_parser("ingest", help="增量合并波次样本到样本.json")
-    p_ingest.add_argument("inputs", nargs="+", help="波次导出文件（支持多个，或用 - 读 stdin）")
+    p_ingest.add_argument("inputs", nargs="*", help="波次导出文件（支持多个，或用 - 读 stdin）")
     p_ingest.add_argument("--dir", required=True, help="同题调研输出目录")
     p_ingest.add_argument("--topic", default=None)
     p_ingest.add_argument("--scope", default=None)
     p_ingest.add_argument("--tz", default=None)
     p_ingest.add_argument("--size", type=int, default=None)
     p_ingest.add_argument("--metric", choices=["weighted", "likes"], default=None)
+    p_ingest.add_argument("--skip-ids", default="", help="本轮已失效或空载的笔记 ID，逗号分隔")
+    p_ingest.add_argument("--stop", help="记录停止原因代码，清空本轮待采队列，仅允许离线整理")
     p_ingest.set_defaults(func=cmd_ingest)
 
-    p_covers = sub.add_parser("covers", help="顺序低频下载未落盘首图并回写样本.json")
+    p_covers = sub.add_parser("covers", help="从本地视口截图裁出首图（需要 Pillow）")
     p_covers.add_argument("--dir", required=True, help="同题调研输出目录")
-    p_covers.add_argument("--delay-min", type=float, default=0.3, help="单张最小随机间隔秒（默认 0.3）")
-    p_covers.add_argument("--delay-max", type=float, default=0.6, help="单张最大随机间隔秒（默认 0.6）")
-    p_covers.add_argument("--min-wave-sec", type=float, default=0.0, help="波次最小喘息时长秒（自然补足差额）")
+    p_covers.add_argument("--screenshot", required=True, help="本地视口截图路径")
+    p_covers.add_argument("--rects", required=True, help="visibleTargets 或 grab 的 JSON 文件，- 表示标准输入")
     p_covers.set_defaults(func=cmd_covers)
 
     p_sheets = sub.add_parser("sheets", help="生成高低两组首图拼版")

@@ -15,7 +15,7 @@
 | [wangxin-presentation](wangxin-presentation/SKILL.md) | 网信中心固定外壳，输出离线演示台、可编辑和全图 PPTX、Word 逐页讲稿 |
 | [work-reports](work-reports/SKILL.md) | 根据项目记录写周报，或根据周报文字汇总月报 |
 | [xhs-preflight](xhs-preflight/SKILL.md) | 只检查小红书图文和视频的合规与限流风险，按需对照账号历史数据排查低曝光 |
-| [xhs-research](xhs-research/SKILL.md) | 搜索并对照同题笔记与发布时间（周几和时段），只有主题也能选切口和试发窗口，有初稿时给优化建议，报告与样本合在一份离线 HTML 中 |
+| [xhs-research](xhs-research/SKILL.md) | 默认对照 60 篇可计分的同题笔记，分析内容、周几与时段，建议创作切口、初稿修改和试发窗口。报告与样本合在一份离线 HTML 中 |
 | [xhs-topic-judge](xhs-topic-judge/SKILL.md) | 判断小红书选题是否值得发，根据现有素材建议打磨、换角度或合并 |
 
 ## 安装与调用

@@ -264,13 +264,16 @@ def note_url(note):
     return url if parse_qs(parts.query).get("xsec_token", [""])[0].strip() else ""
 
 
-def select(data):
+def rank_notes(data):
+    """采集进度和报告使用同一套去重、发布时间与计分规则。"""
     size = data.get("size", 30)
     metric = data.get("metric", "weighted")
     if type(size) is not int or size < 1 or metric not in ("weighted", "likes"):
         raise ValueError("size 应为正整数，metric 只支持 weighted 或 likes")
     tz, tz_label = parse_tz(data.get("tz"))
     default_collected_dt = parse_collected_at(data.get("collected_at"), tz, "collected_at")
+    window = data.get("days_window", 0)
+    window_at = parse_collected_at(data.get("window_at"), tz, "window_at")
 
     unique = {}
     for note in data["notes"]:
@@ -305,6 +308,13 @@ def select(data):
         if metric == "weighted":
             total = None if None in stats else likes + saves + 4 * replies
         score = total / max(1, age) if age is not None and total is not None else None
+        if window > 0 and age is not None:
+            # 存档的日均分沿用原快照，是否仍在本轮时间窗内则按本轮检索时间判断。
+            window_age = age
+            if window_at and note_collected_dt:
+                window_age += max(0, (window_at - note_collected_dt).total_seconds() / 86400)
+            if window_age > window:
+                score = None
         weekday = WEEKDAYS[pub_info["pub_date"].weekday()] if pub_info["pub_date"] is not None else ""
         row = dict(
             id=key, days=age, stats=stats, score=score, video=bool(note.get("video")),
@@ -327,22 +337,33 @@ def select(data):
                 row, previous = previous, row
             row["note_url"] = row["note_url"] or previous["note_url"]
         unique[key] = row
-    if not unique:
-        raise ValueError("没有带笔记 ID 的样本")
     ranked = sorted((n for n in unique.values() if n["score"] is not None),
                     key=lambda n: n["score"], reverse=True)
+    return unique, ranked, tz_label
+
+
+def select(data):
+    unique, ranked, tz_label = rank_notes(data)
+    if not unique:
+        raise ValueError("没有带笔记 ID 的样本")
+    size = data.get("size", 30)
+    metric = data.get("metric", "weighted")
     k = min(size, len(ranked) // 2)
     # 不把同分笔记硬分到高低两组。
     while k and ranked[k - 1]["score"] == ranked[-k]["score"]:
         k -= 1
     if k:
         groups = [("H", "较高组", ranked[:k]), ("L", "较低组", ranked[-k:])]
+        # 保留因边界同分或奇数落单的结果，不把它们强行划进任一端。
+        if k < size and len(ranked) > 2 * k:
+            groups.append(("M", "中间样本", ranked[k:len(ranked) - k][:2 * (size - k)]))
         role_map = {n["id"]: "H" for n in ranked[:k]}
         role_map.update({n["id"]: "L" for n in ranked[-k:]})
         for n in ranked[k:len(ranked) - k]:
             role_map[n["id"]] = "M"
     else:
-        groups = [("U", "仅供个案参考，未形成可比的两组", list(unique.values())[:2 * size])]
+        cases = ranked + [n for n in unique.values() if n["score"] is None]
+        groups = [("U", "仅供个案参考，未形成可比的两组", cases[:2 * size])]
         role_map = {n["id"]: "U" for n in ranked}
     summary = f"去重后 {len(unique)} 篇，{len(ranked)} 篇可计分"
     formula = "赞" if metric == "likes" else "（赞 + 藏 + 4 × 评）"
@@ -541,7 +562,7 @@ def build(source):
         return
     report = data["report"]
     refs = {r["ref"] for col in columns for r in col["rows"]}
-    cited = re.findall(r"(?<![a-zA-Z0-9])[HLU]\d{2}(?![a-zA-Z0-9])", "\n".join(report.values()))
+    cited = re.findall(r"(?<![a-zA-Z0-9])[HLMU]\d{2}(?![a-zA-Z0-9])", "\n".join(report.values()))
     if set(cited) - refs:
         raise ValueError(f"报告引用的编号不存在：{sorted(set(cited) - refs)}")
     for col in columns:

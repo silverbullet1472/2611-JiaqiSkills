@@ -117,7 +117,7 @@ $('#jump').textContent = '查看 '+notes.size+' 篇样本'
 for(const [title,body] of Object.entries(data.report)){
   add($('#copy'),'h2',title)
   const p = add($('#copy'),'p')
-  for(const t of body.split(/((?<![a-zA-Z0-9])[HLU]\d{2}(?![a-zA-Z0-9]))/)){
+  for(const t of body.split(/((?<![a-zA-Z0-9])[HLMU]\d{2}(?![a-zA-Z0-9]))/)){
     if(notes.has(t)) cite(p,t)
     else p.append(t)
   }

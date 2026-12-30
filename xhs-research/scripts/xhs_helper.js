@@ -1,12 +1,14 @@
 /* xhs-research 只读页面助手（严禁包含任何点击、翻页、导航或网络请求） */
 (() => {
-  const VERSION = "2.1.0";
+  const VERSION = "2.2.0";
   const prev = window.__xhs && typeof window.__xhs === "object" ? window.__xhs : {};
 
   const state = {
     _lists: prev._lists instanceof Map ? prev._lists : new Map(),
     _wave: prev._wave instanceof Map ? prev._wave : new Map(),
+    _emptyIds: prev._emptyIds instanceof Set ? prev._emptyIds : new Set(),
     _emptyStreak: typeof prev._emptyStreak === "number" ? prev._emptyStreak : 0,
+    stop: prev._stop || null,
   };
 
   function getPinia() {
@@ -140,7 +142,19 @@
     return null;
   }
 
+  function stop(reason) {
+    state.stop ||= Object.freeze({ ok: false, blocked: true, circuitBreak: true, reason, url: location.pathname });
+    return state.stop;
+  }
+
   function checkBlocked() {
+    if (state.stop) return state.stop;
+    if (state._emptyStreak >= 2) return stop("consecutive_empty");
+    const detected = detectBlock();
+    return detected.blocked ? stop(detected.reason) : detected;
+  }
+
+  function detectBlock() {
     const path = location.pathname || "";
     // 状态摘要仅返回路径，不带查询参数或签名。
     const url = path;
@@ -168,6 +182,10 @@
       .join("\n")
       .slice(0, 3000);
 
+    // 自动化警告只匹配系统提示，避免把同题笔记正文当成平台通知。
+    if (/(?:检测到|发现|疑似|禁止|限制).{0,30}(?:自动化操作|自动化访问|机器操作|自动化工具)/.test(sysText)) {
+      return { blocked: true, reason: "automation_warning", url };
+    }
     const sysRules = [
       ["300031", "error_300031"],
       ["当前笔记暂时无法浏览", "note_unavailable"],
@@ -175,8 +193,10 @@
       ["请完成安全验证", "security_captcha"],
       ["安全验证", "security_captcha"],
       ["访问频繁", "rate_limited"],
+      ["访问过于频繁", "rate_limited"],
       ["操作过于频繁", "rate_limited"],
       ["异常访问", "abnormal_access"],
+      ["访问异常", "abnormal_access"],
     ];
     for (const [needle, code] of sysRules) {
       if (sysText.includes(needle)) {
@@ -264,6 +284,12 @@
 
   function status() {
     const blk = checkBlocked();
+    if (blk.blocked) {
+      return {
+        ...blk, version: VERSION, blockedReason: blk.reason, emptyStreak: state._emptyStreak,
+        bufferedLists: state._lists.size, bufferedWave: state._wave.size,
+      };
+    }
     const user = getUserInfo();
     const feeds = getSearchFeeds();
     return {
@@ -288,6 +314,8 @@
   }
 
   function uiSortHints() {
+    const blk = checkBlocked();
+    if (blk.blocked) return blk;
     const keywords = ["综合", "最新", "最多点赞", "最多评论", "最多收藏", "图文", "视频", "一天内", "一周内", "半年内", "不限"];
     const out = [];
     const seen = new Set();
@@ -316,9 +344,7 @@
 
   function scanList(queryLabel = "") {
     const blk = checkBlocked();
-    if (blk.blocked) {
-      return { ok: false, blocked: true, reason: blk.reason, url: blk.url };
-    }
+    if (blk.blocked) return blk;
     const items = [];
     const feeds = getSearchFeeds();
     for (const f of feeds) {
@@ -404,6 +430,7 @@
     }
     return {
       kind,
+      ...(state.stop ? { stop_reason: state.stop.reason } : {}),
       count: batch.length,
       remaining: clearAfter ? mapObj.size : entries.length - batch.length,
       [fieldName]: batch,
@@ -414,11 +441,21 @@
     return chunkMap(state._lists, "xhs_lists", "items", clearAfter, maxBytes);
   }
 
+  // 仅返回已加载且完整位于当前视口内的图像区域。截图由宿主完成。
+  function coverRect(img) {
+    if (!img?.complete || !img.naturalWidth || !isVisible(img)) return null;
+    const { left, top, right, bottom } = img.getBoundingClientRect();
+    const { innerWidth: viewportWidth, innerHeight: viewportHeight } = window;
+    if (left < 0 || top < 0 || right > viewportWidth || bottom > viewportHeight) return null;
+    const x = Math.ceil(left), y = Math.ceil(top);
+    const width = Math.floor(right) - x, height = Math.floor(bottom) - y;
+    if (width < 80 || height < 80) return null;
+    return { x, y, width, height, viewportWidth, viewportHeight };
+  }
+
   function visibleTargets(wantedIds) {
     const blk = checkBlocked();
-    if (blk.blocked) {
-      return { ok: false, blocked: true, reason: blk.reason, url: blk.url };
-    }
+    if (blk.blocked) return blk;
     const want = new Set(Array.isArray(wantedIds) ? wantedIds : []);
     const found = [];
     const seen = new Set();
@@ -440,7 +477,7 @@
           if (!visibleLink) visibleLink = lk;
         }
       }
-      if (!id || !want.has(id) || seen.has(id)) continue;
+      if (!id || !want.has(id) || seen.has(id) || state._wave.has(id) || state._emptyIds.has(id)) continue;
       const coverEl = el.querySelector("a.cover");
       const targetEl = hrefCover || (coverEl && coverEl.getBoundingClientRect().width >= 10 ? coverEl : visibleLink);
       if (!targetEl) continue;
@@ -459,6 +496,7 @@
         id,
         sel,
         y: Math.round(r.top),
+        coverRect: coverRect((hrefCover || coverEl)?.querySelector("img")),
         inView: r.bottom > 40 && r.top < vh - 40 && r.right > 0 && r.left < vw,
       });
     }
@@ -494,9 +532,7 @@
     let detailReadyAt = 0;
     while (true) {
       const blk = checkBlocked();
-      if (blk.blocked) {
-        return { ok: false, blocked: true, circuitBreak: true, reason: blk.reason, url: blk.url };
-      }
+      if (blk.blocked) return blk;
       const m = location.pathname.match(/^\/(?:explore|search_result|discovery\/item)\/([a-f0-9]{24})\/?$/i);
       const curId = m ? m[1] : null;
       const idOk = !expectedId || curId === expectedId;
@@ -514,10 +550,8 @@
         }
       }
       if (Date.now() >= deadline) {
-        if (curId && idOk) {
-          id = curId;
-          note = getNoteFromStore(id);
-        }
+        id = idOk ? curId : null;
+        note = getNoteFromStore(id);
         break;
       }
       await new Promise((r) => setTimeout(r, 150));
@@ -529,13 +563,12 @@
     const domDesc = (root.querySelector("#detail-desc .note-text, #detail-desc")?.innerText || "").trim();
     if (!id || (!note?.time && !domTitle && !domDesc && !modal?.querySelector(".engage-bar-style"))) {
       state._emptyStreak += 1;
+      if (expectedId || id) state._emptyIds.add(expectedId || id);
       return {
-        ok: false,
-        blocked: false,
+        ...(state._emptyStreak >= 2 ? stop("consecutive_empty") : { ok: false, blocked: false, circuitBreak: false }),
         empty: true,
         id: expectedId || id,
         emptyStreak: state._emptyStreak,
-        circuitBreak: state._emptyStreak >= 2,
         url: location.pathname,
       };
     }
@@ -567,16 +600,6 @@
     const tags = Array.from(new Set(domTags.length ? domTags : storeTags));
 
     const imgList = Array.isArray(note?.imageList) ? note.imageList : [];
-    const coverUrl =
-      imgList[0]?.urlDefault ||
-      imgList[0]?.urlPre ||
-      imgList[0]?.url ||
-      imgList[0]?.infoList?.[0]?.url ||
-      note?.cover?.urlDefault ||
-      note?.cover?.urlPre ||
-      root.querySelector(".note-slider-img img, .swiper-slide img, .media-container img, img")?.src ||
-      root.querySelector("video")?.poster ||
-      "";
 
     let comments = "";
     if (withComments && !video) {
@@ -608,7 +631,6 @@
       last_update_at: lastUpdateAt,
       stats: [likes, saves, replies],
       video,
-      cover_url: coverUrl,
       image_count: imgList.length || null,
       collected_at: collectedAt,
     };
@@ -629,12 +651,18 @@
     if (remDwell > 0) {
       await new Promise((r) => setTimeout(r, remDwell));
     }
+    const blk = checkBlocked();
+    if (blk.blocked) return blk;
+    const firstImage = !video && modal && page.pathname === location.pathname
+      ? modal.querySelector('.swiper-slide-active[data-swiper-slide-index="0"] img')
+      : null;
     return {
       ok: true,
       blocked: false,
       empty: false,
       circuitBreak: false,
       n: state._wave.size,
+      coverRect: coverRect(firstImage),
       id,
       video,
       title: title.slice(0, 20),
@@ -645,7 +673,9 @@
   }
 
   function dumpWave(clearAfter = true, maxBytes = 45000) {
-    return chunkMap(state._wave, "xhs_wave", "notes", clearAfter, maxBytes);
+    const chunk = chunkMap(state._wave, "xhs_wave", "notes", clearAfter, maxBytes);
+    if (state._emptyIds.size) chunk.empty_ids = Array.from(state._emptyIds);
+    return chunk;
   }
 
   function clearWave(ids = null) {
@@ -661,11 +691,12 @@
     version: VERSION,
     _lists: state._lists,
     _wave: state._wave,
+    _emptyIds: state._emptyIds,
     get _emptyStreak() {
       return state._emptyStreak;
     },
-    set _emptyStreak(v) {
-      state._emptyStreak = Number(v) || 0;
+    get _stop() {
+      return state.stop;
     },
     checkBlocked,
     status,
