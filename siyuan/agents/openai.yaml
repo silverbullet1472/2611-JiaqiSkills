@@ -1,0 +1,4 @@
+interface:
+  display_name: "思源笔记"
+  short_description: "查找和编辑思源笔记，按日期记录资产负债快照并核对结余"
+  default_prompt: "请用 $siyuan 帮我查找思源笔记中与指定主题相关的文档。"

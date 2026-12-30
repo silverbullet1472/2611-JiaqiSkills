@@ -11,6 +11,7 @@
 | [human-presentation](human-presentation/SKILL.md) | 优化汇报页面的文案、信息层级与图文关系 |
 | [inline-visual-explain](inline-visual-explain/SKILL.md) | 主动用内联图示和轻量交互解释结构、流程、趋势和方案取舍，复用当前宿主的展示能力 |
 | [model-check](model-check/SKILL.md) | 在 Windows 上用最新版 Dubias 检测 Codex 模型指纹，支持单轮和多轮采样 |
+| [siyuan](siyuan/SKILL.md) | 通过思源 MCP 查找和编辑笔记，按日期维护资产负债快照 |
 | [wangxin-presentation](wangxin-presentation/SKILL.md) | 网信中心固定外壳，输出离线演示台、可编辑和全图 PPTX、Word 逐页讲稿 |
 | [work-reports](work-reports/SKILL.md) | 根据项目记录写周报，或根据周报文字汇总月报 |
 | [xhs-preflight](xhs-preflight/SKILL.md) | 只检查小红书图文和视频的合规与限流风险，按需对照账号历史数据排查低曝光 |
