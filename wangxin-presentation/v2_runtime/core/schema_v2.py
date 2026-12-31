@@ -177,11 +177,11 @@ def validate_deck_structure_v2(
         })
 
     sections = deck.get("sections") or []
-    if not (3 <= len(sections) <= 7):
+    if not (3 <= len(sections) <= 6):
         warnings.append({
             "code": "SECTION_COUNT_RANGE",
             "page": 0,
-            "message": f"章节数为 {len(sections)}，建议控制在 3–7 章。",
+            "message": f"章节数为 {len(sections)}，建议控制在 3–6 章。",
         })
 
     slides = deck.get("slides") or []

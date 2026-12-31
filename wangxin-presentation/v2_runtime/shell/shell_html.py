@@ -240,10 +240,10 @@ def build_base_slide_css(font_css: str = "") -> str:
 .nav-s1 {{
   width: 960pt; height: 44pt; padding: 0 11.25pt 0 42pt;
   background: linear-gradient(90deg, {WX.NAV_CSS});
-  display: flex; align-items: center; justify-content: space-between; gap: 61.75pt; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 16pt; flex-shrink: 0;
 }}
-.nav-s1 .nb-list {{ flex:1; justify-content:space-between; display: flex; align-items: center; gap: 16pt; min-width: 0; }}
-.nav-s1.dense .nb-list {{ gap: 6pt; }}
+.nav-s1 .nb-list {{ display: flex; align-items: center; gap: 16pt; min-width: 0; }}
+.nav-s1.dense .nb-list {{ gap: 9pt; }}
 .nav-s1 .wx-icon {{ margin-left: 2pt; flex: none; height: 30pt; width: auto; }}
 .nav-s1 .nb-sec {{ display: flex; flex-direction: column; align-items: center; gap: 4.5pt; }}
 .nav-s1 .nb-title {{

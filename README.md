@@ -94,7 +94,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Sync-CcS
 
 ## 网信中心汇报说明
 
-[wangxin-presentation](wangxin-presentation/SKILL.md) v1.0.3 派生自 linping-uni-ppt v2.9.4，独立维护。建议选择 Max 推理档位，并为研读材料、试画关键页和成品复核留足 Token。新稿运行 `cli.py`，使用随包的网信中心外壳和思源字体，正文自由设计。保留逐页稿确认、讲稿、过渡语、离线双屏演示和四件套导出。制作接口见[页面编码](wangxin-presentation/references/04_canvas_coding.md)。
+[wangxin-presentation](wangxin-presentation/SKILL.md) v1.0.4 派生自 linping-uni-ppt v2.9.4，独立维护。新建或整稿翻新时，先选择「Max 高质量制作（推荐）」或「按当前档位制作」。同稿续作沿用选择。新稿运行 `cli.py`，使用随包的网信中心外壳和思源字体，正文自由设计。保留逐页稿确认、讲稿、过渡语、离线双屏演示和四件套导出。制作接口见[页面编码](wangxin-presentation/references/04_canvas_coding.md)。
 
 旧项目继续调用 [scripts/render_deck.py](wangxin-presentation/scripts/render_deck.py) 重建单文件 HTML。[旧版接口](wangxin-presentation/references/legacy/authoring.md)和[本地试运行说明](wangxin-presentation/references/legacy/example.md)保留在 `references/legacy/`。旧版模板仍从 `assets/` 原路径读取，现行版固定外壳使用 `assets/shell/`。
 

@@ -533,7 +533,7 @@ def _render_navbar_pptx(
 
     # 40 px 白标，距右边缘 15 px，与 HTML 一致。
     brand_w = 31.25
-    max_nav_x = SLIDE_W - 11.25 - brand_w - 63.75
+    max_nav_x = SLIDE_W - 11.25 - brand_w - 18.0
     avail_nav_w = max(200.0, max_nav_x - SAFE_X0)
 
     dark_done_hex = CE.mix_colors("#FFFFFF", tokens["brand_primary"], 0.84)
@@ -550,7 +550,7 @@ def _render_navbar_pptx(
         slide.shapes.add_picture(str(WX.ASSETS / "white.png"), PU.emu(SLIDE_W-11.25-brand_w),
                                  PU.emu(7), PU.emu(brand_w), PU.emu(30))
 
-        fs = 10.2 if dense else 10.0
+        fs = 10.5 if dense else 11.5
         gap = 10.0 if dense else 16.0
         # 自适应缩放，避免 6 章长标题越界或撞到校徽
         def calc_s1_widths(f_pt: float, g_pt: float) -> Tuple[List[float], float]:
@@ -574,8 +574,7 @@ def _render_navbar_pptx(
             item_ws = [w * scale for w in item_ws]
             gap *= scale
 
-        if len(sections) > 1 and tot_w < avail_nav_w:
-            gap += (avail_nav_w - tot_w) / (2 * (len(sections) - 1))
+        # 章节从左侧安全边距依次排列，剩余空间留在末章与委标之间。
         cx = SAFE_X0
         for i, (s, iw) in enumerate(zip(sections, item_ws)):
             is_act = (i == cur_idx)
@@ -640,7 +639,7 @@ def _render_navbar_pptx(
         sp_tree.insert(2, bg._element)
         PU.add_connector_line(slide, 0.0, nav_h, SLIDE_W, nav_h, tokens["border_subtle"], width_pt=0.75)
 
-        fs = 10.2 if dense else 10.0
+        fs = 10.5 if dense else 11.5
         gap = 3.0 if dense else 6.0
         pad_x = 8.0 if dense else 10.0
 
@@ -686,7 +685,7 @@ def _render_navbar_pptx(
         # ── Nav-3：38pt 融底透明 + 底部细灰线 + 当前章 2pt 品牌下划线 ──
         PU.add_connector_line(slide, 0.0, nav_h, SLIDE_W, nav_h, tokens["border_subtle"], width_pt=0.75)
 
-        fs = 10.2 if dense else 10.0
+        fs = 10.5 if dense else 11.5
         gap = 14.0 if dense else 24.0
 
         def calc_s3_widths(f_pt: float, g_pt: float) -> Tuple[List[float], float]:
