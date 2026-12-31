@@ -1,6 +1,6 @@
 # 视觉与制作约定
 
-> 仅供旧项目调用 `scripts/render_deck.py` 时使用。新汇报按 [网信中心专版入口](../SKILL.md) 制作。
+> 仅供旧项目调用 `scripts/render_deck.py` 时使用。新汇报按 [网信中心专版入口](../../SKILL.md) 制作。
 
 ## 页面外框
 

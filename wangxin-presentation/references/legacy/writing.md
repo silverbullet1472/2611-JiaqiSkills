@@ -1,6 +1,6 @@
 # 文案与信息组织
 
-> 仅供旧项目调用 `scripts/render_deck.py` 时使用。新汇报按 [网信中心专版入口](../SKILL.md) 制作。
+> 仅供旧项目调用 `scripts/render_deck.py` 时使用。新汇报按 [网信中心专版入口](../../SKILL.md) 制作。
 
 ## 事实先于表达
 
